@@ -2,7 +2,7 @@
 
 - **版本**：v1.0（票 #3 的收口稿）。
 - **状态**：有效。「待回填」的条目在对应事项定案后，由定案人回填到「处理」列并更新「最后核对」。
-- **最后核对**：2026-12-08（当晚按负责人定案 L1–L19 回写，见 §3.1；启动器参考实现第四轮比对结果见 B-07、B-08、§5）。
+- **最后核对**：2026-12-08（当晚按负责人定案 L1–L22 回写，见 §3.1；启动器参考实现第四至六轮比对结果见 B-07、B-08、§5）。
 - **依据的决策票号**：#1（规格地图：D1–D17、Decisions so far、Not yet specified、Out of scope）、#3（本票：输入清单、负责人定案建议、B8 定案、提前开工说明）、#20 #11 #16 #14 #21 #22 #18 #8 #6 #12（决策票）、#10 #19（原型票，只取已核实的事实）。
 - **校对对象**：docs/specs/mod-json-v1.md、docs/specs/launcher-requirements-v1.md、docs/specs/skill-toolchain-v1.md、docs/adr/0001-launcher-stack.md；用词以 GLOSSARY.md 为准（GLOSSARY-MAP.md 是索引）。
 - **行号**：都是 2026-12-08 本次汇编**之后**的行号（`文件:行`）；文件再改动后行号会漂，按「问题」列的关键词 grep 即可。
@@ -36,23 +36,23 @@
 | B-01 | 占位 | 文件符号链接的特权来源没定；降权且未开开发者模式时单文件内容条目（任务包）装不上 | docs/specs/launcher-requirements-v1.md:77–85；docs/adr/0001-launcher-stack.md:121；docs/specs/mod-json-v1.md:108 | 待回填：三选项（保持符号链接并提示 / 改硬链接 / 混合）的做法、后果、会影响哪些条目写成表；拍板前按甲（现行规范）实现。参考实现现状 = 甲（文件符号链接 + 明确提示，不回退拷贝）；仍等用户拍板 | #3 定案 B1、L12；#12；#10 原型问题 6 |
 | B-02 | 边界 | 非受管内容之间的已知冲突（真实副本里 Custom Missions 1.x 与 v2 同时手装）每次操作都重复出警告 | docs/specs/launcher-requirements-v1.md:34、:114 | 已处理：降到提示级，只在「未接管」分组与环境体检里列；非受管 × 受管的冲突仍是警告（#16 规则 11） | #3 定案 B2；#10 原型问题 5 |
 | B-03 | 边界 | S1「清理旧项目残留」的识别范围：#6 写三类（指向旧项目目录的联接、旧框架的 DLL、旧项目配置文件），#3 定案 B3 写三类（旧联接 4 个、旧格式 mod.json、旧项目的 mod 库目录），两份清单不完全重合 | docs/specs/launcher-requirements-v1.md:50、:132–144；GLOSSARY.md:83 | 已处理：合并成五类封闭清单。**已处理（2026-12-08 定案 L3）**：范围确认，加三条限制（mod 库目录只报告不删；旧格式 mod.json 只是识别依据；配置文件只随所属插件一起删）+ 删 ManakaFramework 前列出依赖它的插件 | #6 S1；#3 定案 B3；docs/research/manaka-mod-station-inventory.md:65–68 |
-| B-04 | 边界 | M5 没说清被阻断的 mod 留不留在启用集合、依赖满足后要不要再点一次 | docs/specs/launcher-requirements-v1.md:111、:162；GLOSSARY.md:226 | 已处理：启用 = 意图、部署 = 结果；「无法生效」的 mod 留在启用集合，依赖满足后的下一次检查自动部署并提示；AC4 补「自动完成部署」；GLOSSARY 新增词条 | #3 定案 B4；#10 原型疑问 7 |
+| B-04 | 边界 | M5 没说清被阻断的 mod 留不留在启用集合、依赖满足后要不要再点一次 | docs/specs/launcher-requirements-v1.md:111、:162；GLOSSARY.md:232 | 已处理：启用 = 意图、部署 = 结果；「无法生效」的 mod 留在启用集合，依赖满足后的下一次检查自动部署并提示；AC4 补「自动完成部署」；GLOSSARY 新增词条 | #3 定案 B4；#10 原型疑问 7 |
 | B-05 | 边界 | 导入 = 拷贝入库，体积翻倍，要不要「原地导入」 | docs/specs/launcher-requirements-v1.md:93 | 已处理：写明 v1 保持拷贝入库，不做原地导入 | #3 定案 B5；#10 原型疑问 10 |
 | B-06 | 边界 | 还原纯原版「只删不补」：基线里缺的、被改过的文件怎么处理 | docs/specs/launcher-requirements-v1.md:128、:195 | 已处理：写明只报告不修复（负责人确认，2026-12-08 定案 L5）；「从基线拷回」留在尚未定案（v2） | #3 定案 B6；#10 原型疑问 6 |
-| B-07 | 边界 | 两份校验器各查什么没有总说明：启动器原型不查任务 v1 的内容规则，skill 校验器不查文件类型白名单 | docs/specs/launcher-requirements-v1.md:96；docs/specs/mod-json-v1.md:115–121；docs/specs/skill-toolchain-v1.md:86；GLOSSARY.md:256 | 已处理：三处写同一分工——启动器只查清单层 + 文件层，内容内部规则只由 skill 查；能写成 Schema 的以后整理到 `schemas/content/`（v2）。**已落地（参考实现改造后，lead 复核；第四轮 2026-12-08）**：valid 41/41 导入成功；invalid 66 条里 46 条被拒且错误码集合恰好相等，另 20 条导入成功——全是任务 v1 的字段级规则用例，按分工由 skill 查、启动器 M16 不查（第三轮：44 条里 43 条相等，差的 1 条 bundle-bad 已按 L13 分档落地） | #3 定案 B7、L16；#19 交叉核对「启动器未查 26」 |
-| B-08 | 边界 | C# 侧 JSON Schema 库未定；两边在 BOM、非 UTF-8、重复键三条用例上判定不同 | docs/specs/launcher-requirements-v1.md:44、:90；docs/adr/0001-launcher-stack.md:40、:101、:126；docs/specs/mod-json-v1.md:117、:120 | 已处理：JsonSchema.Net 6.0.3（net6.0 钉此版本）；启动器调库前自己做严格 UTF-8 解码、拒绝 BOM、拒绝重复键；Schema 之外每个实现各写一份手写规则（约 42 条），用例集共用。**已落地**：JsonSchema.Net 6.0.3 + 三项预检在参考实现落地，acceptance 30/30（第四轮新增 0c 软硬依赖判定、4a2 软依赖包照常导入；4a「硬依赖漏声明 → 拒绝导入」改用自建夹具 `harddep-nodep`）；107 条用例第四轮比对 MATCH 76 / MISMATCH 0 / NO_CHECK 31，17 条「不发」断言零违规（第三轮 103 条 ok 方向 102/103，差的一条 bundle-bad 已按 L13 分档落地）；参考实现修正（第四轮前）：bundle 按 L13 分档已落地、`.pdb` 已入白名单、`depends[].version: null` 由工具失败（退出码 2）改为校验错误 `E_SCHEMA_TYPE`（退出码 1）、dllinfo 软硬依赖显示矛盾（flags=2 却打印 soft=no）已交启动器侧核对；BepInEx 常量以 HardDependency = 1、SoftDependency = 2 为准，旧探针笔记的 Flags=0 是解码错误（见本清单 N-05）；if/then 输出按 Python 语义过滤（L17，见 §4.4） | #3 B8 定案、L17；docs/research/probe-jsonschema-net.md |
+| B-07 | 边界 | 两份校验器各查什么没有总说明：启动器原型不查任务 v1 的内容规则，skill 校验器不查文件类型白名单 | docs/specs/launcher-requirements-v1.md:96；docs/specs/mod-json-v1.md:115–121；docs/specs/skill-toolchain-v1.md:86；GLOSSARY.md:262 | 已处理：三处写同一分工——启动器只查清单层 + 文件层，内容内部规则只由 skill 查；能写成 Schema 的以后整理到 `schemas/content/`（v2）。**已落地（参考实现改造后，lead 复核；第四至六轮 2026-12-08，结果逐条相同）**：valid 41/41 导入成功；invalid 66 条里 46 条被拒且错误码集合恰好相等，另 20 条导入成功——全是任务 v1 的字段级规则用例，按分工由 skill 查、启动器 M16 不查（第三轮：44 条里 43 条相等，差的 1 条 bundle-bad 已按 L13 分档落地） | #3 定案 B7、L16；#19 交叉核对「启动器未查 26」 |
+| B-08 | 边界 | C# 侧 JSON Schema 库未定；两边在 BOM、非 UTF-8、重复键三条用例上判定不同 | docs/specs/launcher-requirements-v1.md:44、:90；docs/adr/0001-launcher-stack.md:40、:101、:126；docs/specs/mod-json-v1.md:117、:120 | 已处理：JsonSchema.Net 6.0.3（net6.0 钉此版本）；启动器调库前自己做严格 UTF-8 解码、拒绝 BOM、拒绝重复键；Schema 之外每个实现各写一份手写规则（约 42 条），用例集共用。**已落地**：JsonSchema.Net 6.0.3 + 三项预检在参考实现落地，acceptance 31/31（第四轮新增 0c 软硬依赖判定、4a2 软依赖包照常导入，4a「硬依赖漏声明 → 拒绝导入」改用自建夹具 `harddep-nodep`；第六轮新增 0d）；107 条用例第四、五、六轮比对逐条相同：MATCH 76 / MISMATCH 0 / NO_CHECK 31，17 条「不发」断言零违规（核对脚本对用例固定传 `--game-version 1.1.3`）（第三轮 103 条 ok 方向 102/103，差的一条 bundle-bad 已按 L13 分档落地）；参考实现修正（第四轮前）：bundle 按 L13 分档已落地、`.pdb` 已入白名单、`depends[].version: null` 由工具失败（退出码 2）改为校验错误 `E_SCHEMA_TYPE`（退出码 1）、dllinfo 软硬依赖显示矛盾（flags=2 却打印 soft=no）已交启动器侧核对；BepInEx 常量以 HardDependency = 1、SoftDependency = 2 为准，旧探针笔记的 Flags=0 是解码错误（见本清单 N-05）；if/then 输出按 Python 语义过滤（L17，见 §4.4） | #3 B8 定案、L17；docs/research/probe-jsonschema-net.md |
 | B-09 | 已知事实 | 存档落点与「换副本不等于换存档」没写进 M11 | docs/specs/launcher-requirements-v1.md:39 | 已处理：M11 写明落点 `%USERPROFILE%\AppData\LocalLow\SheableSoft\SecretFlasherManaka\SaveData\`（0.sd、s.sd；旁边 SaveDataBackup\）、位置由 `app.info` 的公司名 / 产品名决定、任何副本共用同一份存档 | #3 定案 B9；#10 评论 2；本次只读核实 |
-| B-10 | 占位 | 定案建议「exe 文件版本 → changelog.txt 首个版本 → 都取不到就跳过」在真实副本上两个来源都读不到游戏版本（读到的是 Unity 引擎版本与 BepInEx 的变更日志） | docs/specs/launcher-requirements-v1.md:146–158；docs/specs/mod-json-v1.md:138；GLOSSARY.md:232 | **已处理（2026-12-08 定案 L4）**：§4.8 改为「设置里手填一次，默认留空；留空 = 跳过警告并显示提示」，附核实记录（实际值见 §5）与理由；读目录名、解析 data.unity3d 记为已否 | #3 定案 B10；本次只读核实 |
+| B-10 | 占位 | 定案建议「exe 文件版本 → changelog.txt 首个版本 → 都取不到就跳过」在真实副本上两个来源都读不到游戏版本（读到的是 Unity 引擎版本与 BepInEx 的变更日志） | docs/specs/launcher-requirements-v1.md:146–158；docs/specs/mod-json-v1.md:138；GLOSSARY.md:238 | **已处理（2026-12-08 定案 L4）**：§4.8 改为「设置里手填一次，默认留空；留空 = 跳过警告并显示提示」，附核实记录（实际值见 §5）与理由；读目录名、解析 data.unity3d 记为已否 | #3 定案 B10；本次只读核实 |
 | B-11 | 定案落实 | 参考实现的位置与形态没有在需求规格里说明 | docs/specs/launcher-requirements-v1.md:176 | 已处理：§6 写明参考实现保留在 `prototypes/launcher/`（Sfm2.Launcher.Core + Sfm2.Launcher.Cli，命令行入口） | #3 定案 B11；prototypes/launcher/README.md |
 
 ### 2.3 #3 定案建议 C（skill）
 
 | 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| C-01 | 定案落实 | 校验器退出码只有 0 / 1，工具自身失败（参数、jsonschema、报告目录落在包内）没有区分 | docs/specs/skill-toolchain-v1.md:89；GLOSSARY.md:276 | 已处理：补退出码 2 = 工具自身失败，与「包不合格」分开 | #3 定案 C1；SKILL.md:65 |
-| C-02 | 过期内容 | 「用例集从现有 7 个边界用例起步」已过期（实际从零建、现 107 条：valid 41 / invalid 66，#19 阶段 1f 后） | docs/specs/skill-toolchain-v1.md:91；GLOSSARY.md:330 | 已处理：改为「从零建，条数以 `schemas/mod-json/cases/README.md` 为准；改规则前先加用例」 | #3 定案 C2；#19 评论 5 |
+| C-01 | 定案落实 | 校验器退出码只有 0 / 1，工具自身失败（参数、jsonschema、报告目录落在包内）没有区分 | docs/specs/skill-toolchain-v1.md:89；GLOSSARY.md:282 | 已处理：补退出码 2 = 工具自身失败，与「包不合格」分开。**终态（L20、L21）**：`E_TOOL_` 前缀 = 工具自损 = 退出码 2，不进校验结论；skill 的 argparse 用法错没有码、退出码 2；启动器的用法错 = `E_TOOL_ARGS`；外部输入不存在或无效 = `E_TOOL_ENV`（两边各一码，不拆） | #3 定案 C1；SKILL.md:65 |
+| C-02 | 过期内容 | 「用例集从现有 7 个边界用例起步」已过期（实际从零建、现 107 条：valid 41 / invalid 66，另有 6 条工具自测、`test_cases.py` 共 118 条 PASS，校验器 0.2.6 终值） | docs/specs/skill-toolchain-v1.md:91；GLOSSARY.md:336 | 已处理：改为「从零建，条数以 `schemas/mod-json/cases/README.md` 为准；改规则前先加用例」 | #3 定案 C2；#19 评论 5 |
 | C-03 | 定案落实 | 用例集的警告期望落后于校验器 0.2.0 | docs/specs/skill-toolchain-v1.md:172–186；schemas/mod-json/cases/README.md:17–18 | 已处理：§11 记录现状——期望已回填（88 / 101 条改动），断言仍是「必须包含」；要不要升级成「恰好相等」交负责人 | #3 定案 C3；BUILD-RESULT §9 |
-| C-04 | 定案落实 | 「以 DLL 为准」规则需要真实编译的最小 DLL 夹具（假 DLL 读不出元数据，8 条用例不可比） | docs/specs/skill-toolchain-v1.md:168；schemas/mod-json/cases/README.md:19、141 | 已处理：§10 记录夹具现状（`schemas/mod-json/cases/_fixtures/`：README、build.ps1、src）；夹具由 skill 原型一轮入库。**补充（#19 阶段 1f）**：第三个真实夹具 `depends-soft.dll`（`[BepInDependency("com.example.hello", DependencyFlags.SoftDependency)]`；BepInEx.Core 6.0.0-be.793 的构造函数带 flags 就带不了最低版本）4608 字节，SHA-256 d16c74a0…c0823；`_fixtures/build.ps1` 修两处（PowerShell 5.1 的 `Join-Path` 只收两个参数；other 构建缺 `-p:AssemblyName`）；带硬依赖的第四个夹具还没做（见 §4.4） | #3 定案 C4；#19 |
+| C-04 | 定案落实 | 「以 DLL 为准」规则需要真实编译的最小 DLL 夹具（假 DLL 读不出元数据，8 条用例不可比） | docs/specs/skill-toolchain-v1.md:168；schemas/mod-json/cases/README.md:19、:141 | 已处理：§10 记录夹具现状（`schemas/mod-json/cases/_fixtures/`：README、build.ps1、src）；夹具由 skill 原型一轮入库。**补充（#19 阶段 1f）**：第三个真实夹具 `depends-soft.dll`（`[BepInDependency("com.example.hello", DependencyFlags.SoftDependency)]`；BepInEx.Core 6.0.0-be.793 的构造函数带 flags 就带不了最低版本）4608 字节，SHA-256 d16c74a0…c0823；`_fixtures/build.ps1` 修两处（PowerShell 5.1 的 `Join-Path` 只收两个参数；other 构建缺 `-p:AssemblyName`）；带硬依赖的夹具：第四轮起验收 4a 改用自建夹具 `harddep-nodep`（见 B-08）；用例集「按实现分期望」的格式（`expectByImpl`）仍没做（见 §4.4） | #3 定案 C4；#19 |
 | C-05 | 占位 | 「每种内容类型的关键行表」只有 Custom Missions 1.x 的 3 条成功行见过真实日志 | docs/specs/skill-toolchain-v1.md:108–130、:172 | 待回填：§7 写成占位表（30 条里 7 条已验证、23 条待验证）；等 #19 进游戏 | #3 定案 C5；#19 |
 | C-06 | 定案落实 | 示例包的坐标是占位值，README 没说明 | examples/mission-pack/README.md:24 | 已处理：加一句「示例里的坐标是占位值，校验器会出占位坐标警告（`W_COORD_PLACEHOLDER`）」 | #3 定案 C6 |
 
@@ -69,11 +69,11 @@
 
 | 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| T-01 | 术语 | GLOSSARY「启动器」词条写「启停、排序、依赖/冲突检测」，GLOSSARY-MAP 写「依赖/冲突/排序检测」，与 #16「不做排序界面」矛盾（沿用自地图 D5） | GLOSSARY.md:170–173；GLOSSARY-MAP.md:15 | 已处理：去掉「排序」，边界写「不提供排序——加载顺序由 BepInEx 按插件自己声明的依赖决定」 | #16；地图 Out of scope |
-| T-02 | 术语 | 文档里反复用「启用 / 部署」「检查结果三档」「校验分层」「本机游戏版本」但 GLOSSARY 没有词条 | GLOSSARY.md:226、:232、:250、:256；docs/specs/launcher-requirements-v1.md:19 | 已处理：按 GLOSSARY-FORMAT 新增四个词条（定义 / Avoid / 边界 / 场景），启动器规格 §2 的术语清单同步 | GLOSSARY-FORMAT.md；#3 B4、B7、#16 |
+| T-01 | 术语 | GLOSSARY「启动器」词条写「启停、排序、依赖/冲突检测」，GLOSSARY-MAP 写「依赖/冲突/排序检测」，与 #16「不做排序界面」矛盾（沿用自地图 D5） | GLOSSARY.md:176–179；GLOSSARY-MAP.md:15 | 已处理：去掉「排序」，边界写「不提供排序——加载顺序由 BepInEx 按插件自己声明的依赖决定」 | #16；地图 Out of scope |
+| T-02 | 术语 | 文档里反复用「启用 / 部署」「检查结果三档」「校验分层」「本机游戏版本」但 GLOSSARY 没有词条 | GLOSSARY.md:232、:238、:256、:262；docs/specs/launcher-requirements-v1.md:19 | 已处理：按 GLOSSARY-FORMAT 新增四个词条（定义 / Avoid / 边界 / 场景），启动器规格 §2 的术语清单同步 | GLOSSARY-FORMAT.md；#3 B4、B7、#16 |
 | T-03 | 术语 | 「非受管内容」「未接管」边界没写 B2 的提示级 | GLOSSARY.md:68–71、:75 | 已处理：边界补「彼此之间的已知冲突只到提示级，只在未接管分组与环境体检里列出」 | #3 B2 |
 | T-04 | 术语 | 「清理旧项目残留」边界只举例，不是封闭清单 | GLOSSARY.md:80–83 | 已处理：边界改为封闭清单（见 B-03） | #3 B3 |
-| T-05 | 术语 | 「校验器（skill 一侧）」写「退出码 0 或 1」；「用例集」写「从现有 7 个边界用例起步」 | GLOSSARY.md:276、:330 | 已处理：随 C-01、C-02 改 | #3 C1、C2 |
+| T-05 | 术语 | 「校验器（skill 一侧）」写「退出码 0 或 1」；「用例集」写「从现有 7 个边界用例起步」 | GLOSSARY.md:282、:336 | 已处理：随 C-01、C-02 改 | #3 C1、C2 |
 | T-06 | 术语 | GLOSSARY 头部仍写「服务于四份待产出的规格」 | GLOSSARY.md:5 | 已处理：改为「四份规格（已汇编）」 | #3 |
 | X-01 | 互相矛盾 | skill 规格 §1 说「产物只落在本地 mod 库」，§7 第 3 步说「产物写输出目录、由用户在启动器里导入」 | docs/specs/skill-toolchain-v1.md:13、:69 | 已处理：§1 改为「只落在用户本地的输出目录，由用户在启动器里导入 mod 库；不上传、不分发」 | #8 第 3 步；GLOSSARY「输出目录」 |
 | X-02 | 互相矛盾 | M6「只警告」与 B2「非受管之间只到提示级」 | docs/specs/launcher-requirements-v1.md:34、:114 | 已处理：M6 改「最多到警告」 | #3 B2 |
@@ -81,6 +81,7 @@
 | X-04 | 互相矛盾 | 地图 D5「排序」「不做版本检测」与 #16（无排序界面）、#20（gameVersions 警告）字面不一致 | 地图 #1 正文（本票不改） | 不改地图：排序已被 #16 取代并进 Out of scope；gameVersions 只警告不拦截，不属「版本适配 / 更新检测」。**已交负责人**（2026-12-08 定案 L11：地图正文由负责人在收尾时补注，文档不再改） | #16；#20；地图 Out of scope |
 | X-05 | 互相矛盾 | 两份原型结果文档对「副本与真实安装是否共用存档」说法不同：launcher RESULT.md §7 写「没有核实」，#10 评论 2 写「共用」 | docs/specs/launcher-requirements-v1.md:39 | 已处理：以 #10 评论 2 + 本次只读核实为准（共用），写进 M11 | #3 B9 |
 | X-06 | 互相矛盾 | S1 识别范围两份清单不重合（同 B-03） | docs/specs/launcher-requirements-v1.md:132–144 | 已处理（合并为五类；范围已确认，2026-12-08 定案 L3） | #6；#3 B3 |
+| X-07 | 互相矛盾 | 两边对 `icon.png` 的检查深度不同（mod-json-v1 §6 只写「`icon.png`」，不规定深度） | docs/specs/mod-json-v1.md:118、:140 | 处理：作为已知差异记录，v1 接受（#3 负责人定案 L22）：skill 查 PNG 签名 + 首块 IHDR，启动器另查逐块 CRC32 与 IEND，只影响「签名正确但内容损坏」的 PNG；另两条记录见 §4.5 | #3 负责人最终同步（2026-12-08） |
 | R-01 | 引用 | ADR §1 / §4 / §6 用启动器规格的**行号**做引用（:137、:37、:29 …），规格一改行号就失效 | docs/adr/0001-launcher-stack.md:12–27、:75、:108 | 已处理：全部改成「文件 + 章节 + 需求编号」（如 §3.1 M12） | 本次核对 |
 | R-02 | 引用 | 启动器规格 §6 把 #12、#10 写成「留给下游的输入」，#12 已定案、#10 已到 90% | docs/specs/launcher-requirements-v1.md:176 | 已处理：改为「与下游的衔接（现状）」：#12 已定（ADR-0001）、#10 参考实现位置、#3 本票 | #12；#10 |
 | R-03 | 引用 | mod-json §10 的三条指针（导入向导、依赖检测算法、skill 合规）仍写成「留给 #6 / #16 / #18」 | docs/specs/mod-json-v1.md:177–182 | 已处理：改为「已定 + 指向文档章节」；另补 #21 扫描根更正与 map-loader-packages 补充节 | #6；#16；#18；#8；#21 |
@@ -113,19 +114,19 @@
 | 日志关键行表；日志判读脚本的结论与退出码 | #19 / 负责人 | 进游戏收集真实日志（成功行与失败行） | docs/specs/skill-toolchain-v1.md §7、§11 |
 | 跨包任务 id 重复（v2 工程） | 建设地图 | v1 不受影响：任务 v1 文件的身份就是落点文件名，已由落点重复规则覆盖（落点冲突 → 错误，docs/specs/launcher-requirements-v1.md §4.4、§7；原型输出关键字 `LANDING_DUP`，docs/adr/0001-launcher-stack.md §8 第 3 条）；v2 工程的身份与跨包规则没有实测样本 | docs/specs/mod-json-v1.md §10 |
 
-### 3.1 已处理（2026-12-08 负责人定案 L1–L19，回写位置）
+### 3.1 已处理（2026-12-08 负责人定案 L1–L22，回写位置）
 
 | 项 | 定案 | 回写到 |
 | --- | --- | --- |
 | 文件类型白名单（A5，L1） | 以校验器现行清单为准；`.bytes` 出现即错误；包根另允许 CREDITS / LICENSE 文本；清单内即可、清单外 = 错误 | mod-json-v1 §4 白名单表；§10 删去该行 |
 | `authors` uniqueItems（A2，L2） | 已改；#19 阶段 1d 已入库（精确比较、区分大小写） | mod-json-v1 §3 |
 | L1 / L2 落地（#19 阶段 1d，lead 复核） | 校验器白名单去掉 `.bytes`、修正 `PLUGIN_DIR_EXTS` 里 `.toml` 缺点号的笔误；Schema `authors` 加 `uniqueItems`；用例集 1d 时 103 条 = valid 38 / invalid 65（现为 107 条，见下一行），新增 `filetype-bytes-not-allowed`、`ok-plugin-toml` | `schemas/mod-json/cases/README.md`（条数以此为准）；`schemas/mod-json/cases/_fixtures/`（夹具与 `build.ps1`）；skill-toolchain-v1 §5 |
-| 用例集 1e + 1f（校验器 0.2.3） | 107 条 = valid 41 / invalid 66；`bundle-bad` 移为 valid `warn-bundle-version-mismatch`；新增 invalid `bundle-not-unityfs`、`bundle-size-mismatch`，valid `ok-plugin-pdb`、`warn-plugin-dll-dep-undeclared`（L19 改名前叫 `warn-plugin-hard-dep-heuristic`）；用例格式加 `expect.notWarnings` / `expect.notNeedsInGame`「不发」断言（17 条，口径仍是 must-include + not）；`test_cases.py` 第 6 项机检（ast 扫码 ↔ error-codes.md 双向比对：字面量 103 / 表内 114） | skill-toolchain-v1 §5、§11；本清单 C-02、L9 行、§4.4 |
+| 用例集 1e + 1f（校验器 0.2.3 起，终值 0.2.6） | 107 条 = valid 41 / invalid 66；`bundle-bad` 移为 valid `warn-bundle-version-mismatch`；新增 invalid `bundle-not-unityfs`、`bundle-size-mismatch`，valid `ok-plugin-pdb`、`warn-plugin-dll-dep-undeclared`（L19 改名前叫 `warn-plugin-hard-dep-heuristic`）；用例格式加 `expect.notWarnings` / `expect.notNeedsInGame`「不发」断言（17 条，口径仍是 must-include + not）；`test_cases.py` 第 6 项机检（ast 扫码 ↔ error-codes.md 双向比对；登记表终值：100 行、122 个码 = skill 47 / 两边 67 / 启动器 8） | skill-toolchain-v1 §5、§11；本清单 C-02、L9 行、§4.4 |
 | S1 五类范围（B3，L3） | 范围确认 + 三条限制 + 删框架前列出依赖它的插件 | launcher-requirements-v1 §4.7；GLOSSARY「清理旧项目残留」 |
-| 本机游戏版本（B10，L4） | 设置里手填一次，默认留空；留空 = 跳过警告并显示提示；②③ 已否 | launcher-requirements-v1 §4.8、§7；GLOSSARY「本机游戏版本」 |
+| 本机游戏版本（B10，L4） | 设置里手填一次，默认留空；留空 = 跳过警告并显示提示；②③ 已否；参考实现第六轮落地 `--game-version` / `SFM2_GAME_VERSION`（默认空 = 不比对、不发 `W_GAMEVERSIONS_LACKS_LOCAL`，doctor 打印 `GAME_VERSION`） | launcher-requirements-v1 §4.8、§7；GLOSSARY「本机游戏版本」 |
 | 原版文件修复（B6，L5） | v1 只报告不修复；「从基线拷回」留 v2 | launcher-requirements-v1 §4.6、§7 |
 | 还原纯原版确认粒度（L6） | 一张清单、默认全选、可逐项取消、一次确认；自建链接 / 目录不单独确认 | launcher-requirements-v1 §4.6、§7 |
-| 命令行退出码（L7） | 0 成功 / 1 有错误 / 2 工具自身失败 / 3 阻断；RESULT 行保留；参考实现已落地 | launcher-requirements-v1 §6、§7；ADR-0001 §8 第 3 条 |
+| 命令行退出码（L7） | 0 成功 / 1 有错误 / 2 工具自身失败 / 3 阻断；RESULT 行保留；参考实现已落地；`E_TOOL_` 前缀 = 退出码 2、不进校验结论（L20） | launcher-requirements-v1 §6、§7；ADR-0001 §8 第 3 条 |
 | 命令行是否分发（L8） | 不分发；发布物 = 界面程序 + 核心库 | ADR-0001 §8 第 6 条 |
 | 用例集断言（L9） | v1 保持「必须包含」；「恰好相等」交建设地图；#19 阶段 1f 加 `expect.notWarnings` / `expect.notNeedsInGame`「不发」断言（17 条），口径仍是 must-include + not，不是精确相等 | skill-toolchain-v1 §5、§11 |
 | venv 措辞（L10） | 「不自动安装」= 不装进全局或系统环境 | skill-toolchain-v1 §4、§11 |
@@ -139,6 +140,10 @@
 | 软依赖的启用期语义（L18） | 软依赖不参与「依赖缺失 → 无法生效」，不阻断、不标无法生效；启用某 mod 时其 DLL 里的软依赖目标已导入但未启用 → 一条「提示」级信息，不自动启用、v1 不提供一键启用；DLL 软依赖没写进 `depends` 不算错，写了即按硬依赖处理 | launcher M5、§4.2、§7；mod-json §6 第 7 条、§7；GLOSSARY「硬依赖 / 软依赖」「无法生效」「启用 / 部署」 |
 | 错误码登记表与改名（L19） | error-codes.md 是两份实现共用的登记表，加「发出方」列；启动器导入期独有的 5 个码入表（`E_PLUGIN_HARD_DEP_UNDECLARED`、`E_DEP_RANGE_EXCLUDES_DLL_MIN`、`E_PLUGIN_GUID_DUP`、`W_PLUGIN_DLL_UNREADABLE`、`W_CONTENT_GATE_UNVERIFIED`），启用期 / 规则表的码不进表；`W_PLUGIN_HARD_DEP_HEURISTIC` → `W_PLUGIN_DLL_DEP_UNDECLARED`，用例改名为 `warn-plugin-dll-dep-undeclared` | skill-toolchain §5；launcher M16、§4.2 |
 | 第四轮比对与 Bicycle 依赖类型（2026-12-08） | 用例集 107 条：MATCH 76 / MISMATCH 0 / NO_CHECK 31；Bicycle → MoreActions 是软依赖（flags = 2），旧探针笔记的 Flags=0 是解码错误 | 本清单 B-07、B-08、N-05、§5；ADR §6 |
+| 工具自损码（L20、L21） | `E_TOOL_` 前缀 = 工具自损 = 退出码 2，不进校验结论；`E_TOOL_ENV` 不拆码 = 调用方给的外部输入不存在或无效（skill：`SFM2_MOD_JSON_SCHEMA` 指的 schema 不可用，不悄悄退回仓库 schema；启动器：`--game` / 环境变量给的游戏目录不存在）；skill 的 argparse 用法错无码、退出码 2，启动器用法错 = `E_TOOL_ARGS` | skill-toolchain §5；launcher M16、§6、§7；本清单 C-01 |
+| 级别用词 | 备注级统一叫「备注」（JSON 字段仍叫 `needsInGame`，Markdown 报告标题仍写「需进游戏验证 / 用户确认」） | skill-toolchain §5；GLOSSARY「检查结果三档」「needsInGame」 |
+| 登记表与校验器终值 | `references/error-codes.md` 100 行、122 个码 = skill 47 / 两边 67 / 启动器 8；校验器 0.2.6；用例 107 + 工具自测 6，`test_cases.py` 共 118 条 PASS | skill-toolchain §5；本清单 C-02、§5 |
+| 启动器参考实现第六轮 | `--game-version` / `SFM2_GAME_VERSION`（L4）；`E_TOOL_ARGS` / `E_TOOL_ENV` / `E_TOOL_SCHEMA`；doctor 在游戏目录不存在时 TOOL_FAIL(2)；验收 31/31；用例核对与第四、五轮逐条相同 | launcher §4.8、§6、§7；本清单 B-07、B-08、§5 |
 
 
 ## 4 交给建设地图的输入
@@ -197,6 +202,12 @@
 - **硬依赖的正反用例这轮没做**（#19 阶段 1f）：Python 读不了 `BepInDependency`，两边预期不同。用例集需要一个「按实现分期望」的格式（例如 `expectByImpl`），以及一个带硬依赖的第四个真实夹具。
 - **JsonSchema.Net 6.0.3 经 Json.More.Net 把 System.Text.Json 抬到 8.0.0**（#3 负责人核实，2026-12-08）：在 net6.0 上可运行、无漏洞公告；升级 SDK 时重新评估这个传递依赖（docs/adr/0001-launcher-stack.md §6 未测、§7）。
 
+### 4.5 两份实现的已知差异（v1 接受，#3 负责人定案 L22）
+
+- **icon 检查深度不同**：skill 查 PNG 签名 + 首块 IHDR；启动器另查逐块 CRC32 与 IEND。只影响「签名正确但内容损坏」的 PNG，v1 接受；mod-json-v1 §6 只写「`icon.png`」，不规定深度。
+- 启动器内部异常（`INTERNAL`）不带码。
+- doctor 在报工具自损码之前会先打印几行环境信息。
+
 ## 5 本次核实过的事实（只读，没有写游戏目录）
 
 | 项 | 实际看到的值 | 用在哪 |
@@ -206,11 +217,12 @@
 | 游戏根 `changelog.txt` 首个版本 | 首行「79 changes since v6.0.0-pre.2」→ 是 BepInEx 自带的变更日志 | 启动器 §4.8 |
 | `SecretFlasherManaka_Data\` 里有没有游戏版本 | 没有 `globalgamemanagers`；`app.info`、`boot.config` 无版本字符串；`readme.txt`（Shift-JIS）无版本号 → 游戏版本 1.1.3 只在目录名与研究笔记里 | 启动器 §4.8 |
 | C# / Python 校验器一致性 | 纯 Schema 判定 98 / 101 一致，3 条差异全在解析层（BOM、GBK、重复键）；Schema 之外共同手写规则 42 条 | ADR §6；mod-json §6 |
-| 用例集 | 107 条：valid 41 / invalid 66（#19 阶段 1f 后，校验器 0.2.3）；期望语义：valid 的 warnings / needsInGame 必须出现，invalid 的 errors 恰好；可选 `notWarnings` / `notNeedsInGame` 断言不出现（17 条）；第四轮比对（启动器参考实现 ↔ 用例集，2026-12-08）：MATCH 76 / MISMATCH 0 / NO_CHECK 31；valid 41/41 导入成功；invalid 66 条里 46 条被拒且错误码集合恰好相等，20 条导入成功（任务 v1 字段级规则，M16 不查）；17 条「不发」断言零违规；acceptance 30/30 | skill §5；schemas/mod-json/cases/README.md:17–19 |
-| 原型命令行 | 12 个子命令（`schemadump` 诊断命令为参考实现改造后新增）；`RESULT` 行保留；退出码 0 / 1 / 2 / 3（L7 已落地） | ADR §8 第 3 条；prototypes/launcher/README.md |
+| 用例集 | 107 条：valid 41 / invalid 66（校验器 0.2.6 终值；另有 6 条工具自测，`test_cases.py` 共 118 条 PASS）；期望语义：valid 的 warnings / needsInGame 必须出现，invalid 的 errors 恰好；可选 `notWarnings` / `notNeedsInGame` 断言不出现（17 条）；第四至六轮比对（启动器参考实现 ↔ 用例集，2026-12-08，逐条相同；核对脚本固定传 `--game-version 1.1.3`）：MATCH 76 / MISMATCH 0 / NO_CHECK 31；valid 41/41 导入成功；invalid 66 条里 46 条被拒且错误码集合恰好相等，20 条导入成功（任务 v1 字段级规则，M16 不查）；17 条「不发」断言零违规；acceptance 31/31 | skill §5；schemas/mod-json/cases/README.md:17–19 |
+| 原型命令行 | 12 个子命令（`schemadump` 诊断命令为参考实现改造后新增）；`RESULT` 行保留；退出码 0 / 1 / 2 / 3（L7 已落地）；第六轮：`--game-version` / `SFM2_GAME_VERSION`、`E_TOOL_ARGS` / `E_TOOL_ENV` / `E_TOOL_SCHEMA`，doctor 在游戏目录不存在时 TOOL_FAIL(2)；验收 31/31 | ADR §8 第 3 条；prototypes/launcher/README.md |
 | 日志关键行表 | `log-lines.json` 30 条，7 条已验证（BepInEx 2 条、Custom Missions 1.x 3 条成功行、v2 2 条），23 条待验证 | skill §7 |
 | 纯配置型动作包的样本 | 只有自行车插件自带的 `Bicycle/action.json`（`{"stats":{"staminaPerSecond":0.05}}`）与 `BicycleSeatUse/action.json`（`{"nativeKind":"SitDildo"}`），都是该插件自己动作的调参覆盖 → 没有可测样本 | skill §2、§11 |
 | Bicycle → MoreActions 的依赖类型 | **软依赖**，不是硬依赖（#3 负责人核实，2026-12-08）：SFM.Bicycle.dll 的 BepInDependency 特性 blob = `01 00 | 15 "local.sfm.moreactions" | 02 00 00 00`，flags = 2 = SoftDependency（BepInEx.Core 6.0.0.0：HardDependency = 1、SoftDependency = 2）；旧探针笔记 probe-srm-plugin-metadata.md:16、:37 的「Flags=0(Hard)」是解码错误 | docs/research/probe-srm-plugin-metadata.md 表格下方的修订行；本清单 N-05；docs/specs/mod-json-v1.md §7 |
+| 副本终态（#10 原型收口） | 7 个 mod 已启用；check 无错误（1 条非受管的加载器互斥警告） | launcher-requirements-v1 §7；#10 |
 
 ## 6 没有动的东西
 

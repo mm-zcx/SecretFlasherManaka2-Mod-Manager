@@ -41,7 +41,7 @@
 | M13 | 状态与台账：不设数据库；启动器安装位置 `state/` 下每个 mod 一个状态文件 + 一份部署台账（JSON）；包目录保持纯净 | #6 | — |
 | M14 | 界面只有简体中文，用户数据原样显示 | #6 | — |
 | M15 | NSFW 开关：只影响 explicitContent 标记的可见与可安装，默认开 | #6 | 既有决定 |
-| M16 | 校验：导入时按 mod-json-v1 §6 与 JSON Schema 校验。调 Schema 库之前先做三项预检：严格 UTF-8 解码、拒绝 BOM、拒绝重复键；启动器只查清单层与文件层，内容内部规则留给 skill（含只由 skill 校验器发出的 `W_REDLINE_EXPLICIT_SUSPECT`——读任务文本的启发式，启动器不查，#3 定案 L16）。启动器的错误码与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名；对不上的在参考实现 README（`prototypes/launcher/README.md`）的对照表里列（#3 定案 L15）；error-codes.md 是两份实现共用的登记表，带「发出方」列，启动器导入期独有的 5 个码入表（`E_PLUGIN_HARD_DEP_UNDECLARED`、`E_DEP_RANGE_EXCLUDES_DLL_MIN`、`E_PLUGIN_GUID_DUP`、`W_PLUGIN_DLL_UNREADABLE`、`W_CONTENT_GATE_UNVERIFIED`），启用期 / 规则表的码不进表（#3 定案 L19） | #6，#20，#3 B7 / B8 / L15 / L16 / L19 | 对应 AC1、AC2；库的选型见 docs/adr/0001-launcher-stack.md §2；分工见 §4.2 |
+| M16 | 校验：导入时按 mod-json-v1 §6 与 JSON Schema 校验。调 Schema 库之前先做三项预检：严格 UTF-8 解码、拒绝 BOM、拒绝重复键；启动器只查清单层与文件层，内容内部规则留给 skill（含只由 skill 校验器发出的 `W_REDLINE_EXPLICIT_SUSPECT`——读任务文本的启发式，启动器不查，#3 定案 L16）。启动器的错误码与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名；对不上的在参考实现 README（`prototypes/launcher/README.md`）的对照表里列（#3 定案 L15）；error-codes.md 是两份实现共用的登记表，带「发出方」列，启动器导入期独有的 5 个码入表（`E_PLUGIN_HARD_DEP_UNDECLARED`、`E_DEP_RANGE_EXCLUDES_DLL_MIN`、`E_PLUGIN_GUID_DUP`、`W_PLUGIN_DLL_UNREADABLE`、`W_CONTENT_GATE_UNVERIFIED`），启用期 / 规则表的码不进表（#3 定案 L19）；`E_TOOL_` 前缀 = 工具自损 = 退出码 2，不进校验结论（#3 定案 L20、L21） | #6，#20，#3 B7 / B8 / L15 / L16 / L19 / L20 / L21 | 对应 AC1、AC2；库的选型见 docs/adr/0001-launcher-stack.md §2；分工见 §4.2 |
 
 ### 3.2 Should（v1 应该有）
 
@@ -147,6 +147,8 @@
 
 已定（#3 负责人定案，2026-12-08）：**设置里手填一次本机游戏版本，默认留空**。留空 = 跳过 `gameVersions` 警告，并在界面显示一句「未设置本机游戏版本，跳过版本提示」。不读副本目录名（目录名不可靠），不解析 `data.unity3d`（违背「不为此解析 Unity 资源包」的边界）。
 
+**参考实现第六轮落地（2026-12-08）**：命令行 `--game-version` / 环境变量 `SFM2_GAME_VERSION`——默认空 = 不比对 `gameVersions`、不发 `W_GAMEVERSIONS_LACKS_LOCAL`；doctor 打印 `GAME_VERSION`；用例核对脚本对用例固定传 `--game-version 1.1.3`（用例期望按 1.1.3 写）。界面仍是设置里手填，这一条只改命令行与测试入口。
+
 为什么不由启动器自动读取——核实记录（2026-12-08，只读，对象 `D:\AppPath\SecretFlasherManaka v1.1.3\`）：
 
 | 来源 | 实际读到的值 | 结论 |
@@ -179,7 +181,7 @@
 - **#10 启动器原型 → 参考实现已做出**：`prototypes/launcher/`（`Sfm2.Launcher.Core` 核心类库 + `Sfm2.Launcher.Cli` 命令行；命令与行为见其 README.md；票面四项验收与 28 项验收脚本全部通过）。仍待它进游戏回答：内容落点的链接读取、MoreActions 扫描根、两个任务宿主是否同时加载（§7）。实测清单里的向导对 SfmPoC 包的重排（M2）、环境体检（M8）、日志面板读取（M10）、存档快照与恢复（M11）原型没有全部覆盖，建设地图按 §5 的验收标准补。
 - **#3 规格汇编 → 本文档已汇编**；校对记录见 docs/specs/crosscheck-v1.md。
 - **建设地图 → 从 `prototypes/launcher/` 起步（#3 定案 B11）**。正式实现相对原型的已知差距：手写的等价检查换成 JSON Schema 库 + 三项预检（M16）；`content[].path` 在 `plugins/` 下改按错误；支持 zip 导入；`name` 的多语言回退；规则 10（两个插件改同一界面类）；BepInEx 5 变体；界面层。
-- **命令行退出码 → 已定**（#3 负责人定案，2026-12-08）：0 = 成功；1 = 有错误（操作被拒绝或失败）；2 = 工具自身失败；3 = 阻断（未执行，不算错误）；`RESULT` 行保留。理由：与 skill 校验器对齐「2 = 工具自身失败」，阻断单独一码，脚本不必解析文本。原型的「BLOCKED 返回 0、FAIL 返回 1」只是原型做法，正式实现按本条（ADR-0001 §8 同步）。
+- **命令行退出码 → 已定**（#3 负责人定案，2026-12-08）：0 = 成功；1 = 有错误（操作被拒绝或失败）；2 = 工具自身失败；3 = 阻断（未执行，不算错误）；`RESULT` 行保留。理由：与 skill 校验器对齐「2 = 工具自身失败」，阻断单独一码，脚本不必解析文本。原型的「BLOCKED 返回 0、FAIL 返回 1」只是原型做法，正式实现按本条（ADR-0001 §8 同步）。工具自损码（#3 负责人定案 L20、L21）：`E_TOOL_` 前缀 = 工具自损 = 退出码 2，工具自损不是包的问题、不进校验结论；`E_TOOL_ARGS` = 命令行用法错，`E_TOOL_ENV` = `--game` 或环境变量给的游戏目录不存在（调用方给的外部输入不存在或无效），另有 `E_TOOL_SCHEMA`；参考实现第六轮起 doctor 在游戏目录不存在时由 FAIL(1) 改为 TOOL_FAIL(2)。
 
 ## 7 尚未定案
 
@@ -203,7 +205,7 @@
 - 存档耦合型冲突（服装部件、任务记录）装前判不了 → **已定**：不做装前判断，只按 `saveRisk` 处理——停用或卸载前确认，并自动做存档快照（M11，#6）。
 - 「还原纯原版」的确认粒度 → **已定**（#3 负责人定案，2026-12-08）：一张清单 = 自建链接与自建目录 + 多出来的条目，默认全选、可逐项取消、一次确认；自建链接与自建目录不单独确认（§4.6）。
 - 本机游戏版本怎么取（`gameVersions` 警告用，#3 B10）→ **已定**（#3 负责人定案，2026-12-08）：设置里手填一次，默认留空；留空 = 跳过警告并显示「未设置本机游戏版本，跳过版本提示」（§4.8）。
-- 命令行退出码 → **已定**（#3 负责人定案，2026-12-08）：0 成功 / 1 有错误 / 2 工具自身失败 / 3 阻断；`RESULT` 行保留（§6）。
+- 命令行退出码 → **已定**（#3 负责人定案，2026-12-08）：0 成功 / 1 有错误 / 2 工具自身失败 / 3 阻断；`RESULT` 行保留（§6）；`E_TOOL_` 前缀 = 工具自损 = 退出码 2，不进校验结论（L20、L21）。
 - 「改现有关卡」v1 不做（W8），重开条件见 #22：社区出现「改原版关卡参数」的宿主插件时，按新内容格式走规范小版本更新再评估。
 
 ## 校对记录

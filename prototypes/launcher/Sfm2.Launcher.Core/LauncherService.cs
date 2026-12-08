@@ -12,6 +12,10 @@ public sealed class LauncherService
     public readonly LauncherHome Home;
     /// <summary>交互确认：收到问题，返回用户输入的原话（y/n/a）；自动化时为 null（视为「否」）。</summary>
     public Func<string, string?>? Confirm;
+    /// <summary>mod.json 的 JSON Schema 文件；null = ManifestLoader.ResolveSchemaPath 的默认查找（--schema &gt; 环境变量 &gt; 程序目录）。</summary>
+    public string? SchemaPath;
+    /// <summary>本机游戏版本（#3 定案 L4）：--game-version 指定 &gt; 环境变量 SFM2_GAME_VERSION &gt; 空。空 = 不比对 gameVersions、不发 W_GAMEVERSIONS_LACKS_LOCAL；不记进 settings.json。</summary>
+    public string? GameVersion = Environment.GetEnvironmentVariable(PackTables.GameVersionEnvVar);
     private static bool Yes(string? ans) => string.Equals(ans?.Trim(), "y", StringComparison.OrdinalIgnoreCase) || string.Equals(ans?.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
 
     public LauncherService(LauncherHome home) { Home = home; }
@@ -19,8 +23,8 @@ public sealed class LauncherService
     private string Game()
     {
         var g = Home.GameRoot;
-        if (g is null) throw new LauncherException("没有指定游戏副本目录：用 --game <目录> 指定，或先运行 doctor --game <目录>");
-        if (!Directory.Exists(g)) throw new LauncherException("游戏副本目录不存在：" + g);
+        if (g is null) throw new LauncherException("E_TOOL_ARGS", "没有指定游戏副本目录：用 --game <目录> 指定，或先运行 doctor --game <目录>");
+        if (!Directory.Exists(g)) throw new LauncherException("E_TOOL_ENV", "游戏副本目录不存在：" + g);
         return g;
     }
 
@@ -37,10 +41,11 @@ public sealed class LauncherService
         o.Lines.Add("[信息] RUNTIME " + RuntimeInformation.FrameworkDescription + " os=" + RuntimeInformation.OSDescription + " elevated=" + Deployer.IsElevated());
         var probe = Deployer.ProbeFileSymlink(Home.Home);
         o.Lines.Add((probe.CanCreateFileSymlink ? "[OK] " : "[警告] ") + "PRIVILEGE file-symlink=" + (probe.CanCreateFileSymlink ? "yes" : "no") + " " + probe.Hint);
+        o.Lines.Add("[信息] GAME_VERSION " + (string.IsNullOrWhiteSpace(GameVersion) ? "未指定（不比对 gameVersions；用 --game-version <版本> 或环境变量 " + PackTables.GameVersionEnvVar + " 指定）" : GameVersion));
         var g = Home.GameRoot;
         if (g is null) { o.Lines.Add("[警告] GAME_ROOT 未指定（--game <目录>）"); return o; }
         o.Lines.Add("[信息] GAME_ROOT " + g + " exists=" + Directory.Exists(g));
-        if (!Directory.Exists(g)) { o.Ok = false; o.Error = "游戏副本目录不存在：" + g; return o; }
+        if (!Directory.Exists(g)) { o.ToolFailure = new LauncherException("E_TOOL_ENV", "游戏副本目录不存在：" + g); return o; }
         o.Lines.Add("[信息] BASELINE_DIR " + (Home.BaselineDir ?? "未指定（restore-pristine --baseline 时再给）"));
         foreach (var root in ContentFormats.WritableRoots)
         {
@@ -67,17 +72,15 @@ public sealed class LauncherService
         var o = new Outcome();
         packagePath = PathUtil.Normalize(packagePath);
         if (!Directory.Exists(packagePath)) { o.Ok = false; o.Error = "包目录不存在：" + packagePath; return o; }
-        var modJson = Path.Combine(packagePath, "mod.json");
-        var ml = ManifestLoader.LoadFromFile(modJson);
-        foreach (var e in ml.Errors) o.Lines.Add("[错误] MANIFEST " + e);
-        foreach (var w in ml.Warnings) o.Lines.Add("[警告] MANIFEST " + w);
-        if (ml.Manifest is null || !ml.Ok) { o.Ok = false; o.Error = "mod.json 校验未通过，拒绝导入：" + modJson; return o; }
+        var schemaPath = ManifestLoader.ResolveSchemaPath(SchemaPath);
+        var ml = ManifestLoader.Load(packagePath, schemaPath, GameVersion);
+        foreach (var x in ml.Findings) o.Lines.Add(Tag(x) + "MANIFEST " + x);
+        if (ml.Manifest is null) { o.Ok = false; o.Error = "mod.json 读不出，拒绝导入：" + ml.ManifestPath; return o; }
         var m = ml.Manifest;
+        // 清单层有错也把文件层查完：一次给出全部问题（与 skill 校验器一致）
         var insp = PackageInspector.Inspect(packagePath, m);
-        foreach (var e in insp.Errors) o.Lines.Add("[错误] PACKAGE " + e);
-        foreach (var w in insp.Warnings) o.Lines.Add("[警告] PACKAGE " + w);
-        foreach (var n in insp.Notes) o.Lines.Add("[信息] PACKAGE " + n);
-        if (!insp.Ok) { o.Ok = false; o.Error = "包内容校验未通过（以 DLL 为准），拒绝导入：" + m.Id; return o; }
+        foreach (var x in insp.Findings) o.Lines.Add(Tag(x) + "PACKAGE " + x);
+        if (ml.Findings.HasErrors() || !insp.Ok) { o.Ok = false; o.Error = "包校验未通过（清单层 " + ml.Findings.Errors().Count() + " 个错误，文件层 " + insp.Findings.Errors().Count() + " 个错误），拒绝导入：" + m.Id; return o; }
 
         var game = Game();
         var existing = Home.LoadState(m.Id);
@@ -122,7 +125,7 @@ public sealed class LauncherService
             Plugins = m.Plugins.Select(p => new PluginEntry { Path = p.Path, Guid = p.Guid, Version = p.Version }).ToList(),
             Content = insp.Facts, UndeployedFormats = insp.UndeployedFormats,
             DllFiles = insp.FoundPlugins.Select(p => Path.GetFileName(p.DllPath).ToLowerInvariant()).Distinct().ToList(),
-            Warnings = ml.Warnings.Concat(insp.Warnings).ToList(),
+            Warnings = ml.Findings.Warnings().Concat(insp.Findings.Warnings()).Select(x => x.ToString()).ToList(),
         };
         Home.SaveState(st);
         o.Lines.Add("[OK] STATE_WRITTEN " + Home.StatePath(m.Id) + " status=disabled");
@@ -135,6 +138,8 @@ public sealed class LauncherService
         SaveCheckHints(all, check);
         return o;
     }
+
+    private static string Tag(Finding x) => x.Severity == Severity.Error ? "[错误] " : x.Severity == Severity.Warning ? "[警告] " : "[信息] ";
 
     private static void CopyDir(string src, string dst)
     {

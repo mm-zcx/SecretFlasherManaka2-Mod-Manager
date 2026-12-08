@@ -229,9 +229,12 @@ public sealed class LauncherHome
     }
 }
 
-/// <summary>带退出码的失败。</summary>
+/// <summary>失败。带 code 的构造函数表示工具自损（退出码 2、RESULT: TOOL_FAIL），code 是登记表里的 E_TOOL_* 码，入口原样打印。</summary>
 public sealed class LauncherException : Exception
 {
     public int ExitCode { get; }
+    /// <summary>工具自损码（E_TOOL_ARGS / E_TOOL_ENV / E_TOOL_SCHEMA / E_TOOL_IO）；null = 没有登记码的失败。</summary>
+    public string? Code { get; }
     public LauncherException(string message, int exitCode = 1) : base(message) { ExitCode = exitCode; }
+    public LauncherException(string code, string message) : base(message) { ExitCode = 2; Code = code; }
 }

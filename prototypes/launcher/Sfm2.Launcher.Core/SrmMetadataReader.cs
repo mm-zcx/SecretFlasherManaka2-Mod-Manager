@@ -10,6 +10,13 @@ namespace Sfm2.Launcher.Core;
 
 public sealed record PluginDependency(string Guid, string? MinimumVersion, int Flags, bool IsSoft);
 
+/// <summary>BepInEx.BepInDependency.DependencyFlags 的取值（不要凭记忆写：HardDependency = 1，SoftDependency = 2）。</summary>
+public static class DependencyFlags
+{
+    public const int HardDependencyFlag = 1;
+    public const int SoftDependencyFlag = 2;
+}
+
 public sealed record PluginMetadata(
     string DllPath,
     string AssemblyName,
@@ -138,7 +145,9 @@ public static class SrmMetadataReader
                         var dv = dca.DecodeValue(ObjProvider.Instance);
                         var da = dv.FixedArguments;
                         string dguid = ArgString(da, 0);
-                        string? minVer = null; int flags = 2; // 默认硬依赖（DependencyFlags.HardDependency = 2）
+                        // BepInEx DependencyFlags（游戏自带 BepInEx.Core 6.0.0.0，只读反射核对过）：HardDependency = 1，SoftDependency = 2；
+                        // 不写 flags 时就是硬依赖。两个构造函数：(guid, flags) → 第二个参数是整数；(guid, version) → 第二个参数是字符串。
+                        string? minVer = null; int flags = DependencyFlags.HardDependencyFlag;
                         if (da.Length >= 2)
                         {
                             var second = da[1].Value;
@@ -146,7 +155,7 @@ public static class SrmMetadataReader
                             else if (second is int i2) flags = i2;
                             else if (second != null && second.GetType().IsEnum) flags = (int)second;
                         }
-                        deps.Add(new PluginDependency(dguid, minVer, flags, (flags & 1) != 0));
+                        deps.Add(new PluginDependency(dguid, minVer, flags, (flags & DependencyFlags.SoftDependencyFlag) != 0));
                     }
                     catch (Exception ex)
                     {

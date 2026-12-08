@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- 核心类库：纯逻辑，零 NuGet 依赖。目标 net6.0 / C# 10（#12 决策）。 -->
+  <!-- 核心类库：纯逻辑。目标 net6.0 / C# 10（#12 决策）。唯一的 NuGet 依赖是 JsonSchema.Net 6.0.3（MIT，仍支持 net6.0），用来按仓库 schemas/mod-json/v1.schema.json 校验 mod.json。 -->
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>10</LangVersion>
@@ -15,6 +15,12 @@
   <ItemGroup>
     <!-- 内置规则表：随程序发布的数据文件（#16 决策「规则表放哪」）。 -->
     <None Update="rules.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- mod.json 的 JSON Schema：构建时从仓库 schemas/ 拷到输出目录 schemas/mod-json/v1.schema.json（唯一的 Schema 来源，不在仓库里复制一份）。 -->
+    <None Include="..\..\..\schemas\mod-json\v1.schema.json" Link="schemas\mod-json\v1.schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="JsonSchema.Net" Version="6.0.3" />
   </ItemGroup>
 
 </Project>

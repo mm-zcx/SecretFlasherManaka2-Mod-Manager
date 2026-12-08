@@ -29,6 +29,8 @@ public sealed class Outcome
     public List<string> Warnings { get; } = new();
     public CheckResult? Check;
     public bool Blocked;
+    /// <summary>工具自损（退出码 2、RESULT: TOOL_FAIL）：命令已经打印的行照常算数，入口再打印这一条；null = 没有工具自损。</summary>
+    public LauncherException? ToolFailure;
 }
 
 /// <summary>部署器：目录联接、文件符号链接、特权检测、落点被占则拒绝、台账登记、撤下。</summary>

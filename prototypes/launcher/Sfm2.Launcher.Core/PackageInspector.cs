@@ -8,210 +8,386 @@ namespace Sfm2.Launcher.Core;
 
 public sealed class PackageInspection
 {
-    public List<string> Errors { get; } = new();
-    public List<string> Warnings { get; } = new();
-    public List<string> Notes { get; } = new();
-    /// <summary>包内全部 BepInPlugin（按 DLL）。</summary>
+    public List<Finding> Findings { get; } = new();
     public List<PluginMetadata> FoundPlugins { get; } = new();
-    /// <summary>内容事实（落点、stageType、sceneName）。</summary>
     public List<ContentFact> Facts { get; } = new();
     public List<string> UndeployedFormats { get; } = new();
-    public bool Ok => Errors.Count == 0;
+    public bool Ok => !Findings.HasErrors();
 }
 
-/// <summary>装前静态校验（mod-json-v1 §6 的文件系统部分 + §7「以 DLL 为准」）。</summary>
+/// <summary>
+/// 文件层检查（launcher-requirements M16、mod-json-v1 §6）：plugins/ 的路径与 DLL 元数据（以 DLL 为准）、content/ 的路径与文件类型白名单、
+/// bundle 头、icon.png、内容 JSON 可解析、落点冲突、包内未引用文件。内容内部规则（任务 v1 字段等）不在这里查，由 skill 校验器负责。
+/// </summary>
 public static class PackageInspector
 {
+    private static Finding Err(string code, string loc, string msg) => new(Severity.Error, code, loc, msg);
+    private static Finding Warn(string code, string loc, string msg) => new(Severity.Warning, code, loc, msg);
+    private static Finding Note(string code, string loc, string msg) => new(Severity.Note, code, loc, msg);
+
+    private static bool IsFileFormat(string format) => format == "custom-missions-v1";
+    private static bool IsJunk(string lowerRel)
+    {
+        var name = lowerRel.Substring(lowerRel.LastIndexOf('/') + 1);
+        return PackTables.SystemJunk.Contains(name);
+    }
+    private static bool HasMz(string dll)
+    {
+        try { using var fs = File.OpenRead(dll); return fs.ReadByte() == 'M' && fs.ReadByte() == 'Z'; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+    private static string Field(JsonElement o, string name)
+        => o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    /// <summary>递归列文件（排序），不跟重解析点（目录联接 / 符号链接）。只读。</summary>
+    public static List<string> Walk(string dir)
+    {
+        var files = new List<string>();
+        var stack = new Stack<string>();
+        stack.Push(dir);
+        while (stack.Count > 0)
+        {
+            var d = stack.Pop();
+            string[] entries;
+            try { entries = Directory.GetFileSystemEntries(d); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+            Array.Sort(entries, StringComparer.OrdinalIgnoreCase);
+            foreach (var e in entries)
+            {
+                FileAttributes attr;
+                try { attr = File.GetAttributes(e); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+                if ((attr & FileAttributes.ReparsePoint) != 0) continue;
+                if ((attr & FileAttributes.Directory) != 0) stack.Push(e); else files.Add(e);
+            }
+        }
+        return files;
+    }
+
     public static PackageInspection Inspect(string packageDir, ModManifest m)
     {
         var r = new PackageInspection();
+        var f = r.Findings;
         packageDir = PathUtil.Normalize(packageDir);
 
-        // ---- plugins ----
-        var declared = new Dictionary<string, List<string>>(StringComparer.Ordinal); // guid -> dll paths
-        var scanned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in m.Plugins)
+        string? SafeAbs(string rel)
         {
-            var full = Path.Combine(packageDir, ContentFormats.ToWindows(p.Path));
-            List<string> dlls;
+            try
+            {
+                var full = Path.GetFullPath(Path.Combine(packageDir, ContentFormats.ToWindows(rel)));
+                return PathUtil.Rel(packageDir, full).StartsWith("..", StringComparison.Ordinal) ? null : full;
+            }
+            catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException) { return null; }
+        }
+        string Rel(string abs) => PathUtil.Rel(packageDir, abs);
+        string LowerRel(string abs) => Rel(abs).ToLowerInvariant();
+
+        // ================= plugins/（§6.5 §6.7）：以 DLL 为准 =================
+        var pluginsDir = SafeAbs("plugins");
+        var declaredGuids = new HashSet<string>(m.Plugins.Select(p => p.Guid).Where(g => g.Length > 0), StringComparer.Ordinal);
+        var declaredFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var entries = new List<(int I, PluginEntry E, List<string> Dlls)>();
+        for (int i = 0; i < m.Plugins.Count; i++)
+        {
+            var e = m.Plugins[i];
+            var loc = "#/plugins/" + i + "/path";
+            var full = SafeAbs(e.Path);
+            if (full is null || !(File.Exists(full) || Directory.Exists(full)))
+            { f.Add(Err("E_PLUGIN_PATH_MISSING", loc, "plugins[" + i + "].path='" + e.Path + "' 在包里不存在")); continue; }
+            var dlls = new List<string>();
             if (Directory.Exists(full))
-                dlls = Directory.EnumerateFiles(full, "*.dll", SearchOption.AllDirectories).ToList();
-            else if (File.Exists(full))
-                dlls = full.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? new List<string> { full } : new List<string>();
+            {
+                dlls.AddRange(Walk(full).Where(p => p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)));
+                if (dlls.Count == 0)
+                { f.Add(Err("E_PLUGIN_PATH_NOT_DLL", loc, "plugins[" + i + "].path='" + e.Path + "' 是目录，但里面没有 .dll")); continue; }   // 路径本身不成立就不再查 GUID / 版本
+                if (dlls.Count > 1) f.Add(Warn("W_PLUGIN_DIR_MULTIPLE_DLL", loc, "目录里有 " + dlls.Count + " 个 .dll，GUID/版本只要有一个匹配即算通过；建议一条声明对应一个 DLL"));
+            }
             else
             {
-                r.Errors.Add("plugins[].path 指不到 dll 或目录: " + p.Path);
-                continue;
+                if (!full.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                { f.Add(Err("E_PLUGIN_PATH_NOT_DLL", loc, "plugins[" + i + "].path='" + e.Path + "' 不是 .dll 文件")); continue; }
+                dlls.Add(full);
             }
-            if (dlls.Count == 0) { r.Errors.Add("plugins[].path 下没有 DLL: " + p.Path); continue; }
-            foreach (var d in dlls) scanned.Add(d);
-            foreach (var d in dlls) ReadDll(d, r);
-            var mine = r.FoundPlugins.Where(x => dlls.Contains(x.DllPath, StringComparer.OrdinalIgnoreCase) && x.Guid == p.Guid).ToList();
-            if (mine.Count == 0) r.Errors.Add("plugins[] 声明的 GUID 在 " + p.Path + " 的 DLL 里找不到: " + p.Guid);
-            foreach (var x in mine)
-            {
-                if (!SemanticVersion.TryParse(x.Version, out var dllVer) || !SemanticVersion.TryParse(p.Version, out var manVer) || !dllVer.Equals(manVer))
-                    r.Errors.Add("plugins[].version 与 DLL 不符（以 DLL 为准）: " + p.Guid + " 清单 " + p.Version + " / DLL " + x.Version + "（" + PathUtil.Rel(packageDir, x.DllPath) + "）");
-                declared.TryGetValue(p.Guid, out var l); declared[p.Guid] = l ?? new List<string>();
-                declared[p.Guid].Add(PathUtil.Rel(packageDir, x.DllPath));
-            }
-        }
-        // plugins/ 下未声明的插件 DLL
-        var pluginsRoot = Path.Combine(packageDir, "plugins");
-        if (Directory.Exists(pluginsRoot))
-        {
-            foreach (var d in Directory.EnumerateFiles(pluginsRoot, "*.dll", SearchOption.AllDirectories))
-            {
-                if (!scanned.Contains(d))
-                {
-                    var metas = ReadDll(d, r);
-                    if (metas.Count > 0) r.Errors.Add("plugins/ 下的插件 DLL 未在 plugins[] 声明: " + PathUtil.Rel(packageDir, d) + "（GUID " + string.Join(",", metas.Select(x => x.Guid)) + "）");
-                }
-            }
-        }
-        var byGuid = new Dictionary<string, List<PluginMetadata>>(StringComparer.Ordinal);
-        foreach (var x in r.FoundPlugins) { byGuid.TryGetValue(x.Guid, out var l); byGuid[x.Guid] = l ?? new(); byGuid[x.Guid].Add(x); }
-        foreach (var kv in byGuid)
-        {
-            if (kv.Value.Count > 1)
-                r.Errors.Add("同一插件 GUID 出现在多个类型/DLL 里: " + kv.Key + "（" + string.Join(", ", kv.Value.Select(x => PathUtil.Rel(packageDir, x.DllPath) + "!" + x.TypeFullName)) + "）");
-            if (!m.PluginGuids.Contains(kv.Key))
-                r.Errors.Add("DLL 里的插件未在 plugins[] 声明: " + kv.Key + "（" + PathUtil.Rel(packageDir, kv.Value[0].DllPath) + "）");
+            declaredFiles.UnionWith(dlls);
+            foreach (var dll in dlls) if (!HasMz(dll)) f.Add(Err("E_PLUGIN_PATH_NOT_DLL", Rel(dll), "没有 MZ 文件头，不是 DLL"));
+            entries.Add((i, e, dlls));
         }
 
-        // ---- 以 DLL 为准：depends 须覆盖全部硬依赖 ----
-        var own = new HashSet<string>(m.PluginGuids, StringComparer.Ordinal);
-        foreach (var x in r.FoundPlugins)
+        var allDlls = pluginsDir is not null && Directory.Exists(pluginsDir)
+            ? Walk(pluginsDir).Where(p => p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).ToList() : new List<string>();
+        var dllSet = new HashSet<string>(allDlls, StringComparer.OrdinalIgnoreCase);
+        dllSet.UnionWith(entries.SelectMany(x => x.Dlls));
+        var read = new Dictionary<string, List<PluginMetadata>>(StringComparer.OrdinalIgnoreCase);
+        var native = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unreadable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dll in dllSet)
         {
-            foreach (var d in x.Dependencies)
+            if (!SrmMetadataReader.TryRead(dll, out var metas, out var err))
             {
-                if (own.Contains(d.Guid)) continue;
-                var dep = m.Depends.FirstOrDefault(e => e.Guid == d.Guid);
+                if (err is null) native.Add(dll); else unreadable[dll] = err;
+                continue;
+            }
+            read[dll] = metas.ToList();
+            r.FoundPlugins.AddRange(metas);
+        }
+        foreach (var dll in native) f.Add(Note("N_PLUGIN_NATIVE_DLL", Rel(dll), "非 .NET DLL（原生库），不参与插件 GUID 与依赖判断"));
+        foreach (var kv in unreadable) f.Add(declaredFiles.Contains(kv.Key)
+            ? Warn("W_PLUGIN_DLL_UNREADABLE", Rel(kv.Key), "DLL 读不出 .NET 元数据：" + kv.Value)
+            : Note("N_PLUGIN_DLL_UNREADABLE", Rel(kv.Key), "DLL 读不出 .NET 元数据，按原生库处理：" + kv.Value));
+
+        // 每条声明：GUID / 版本要与 DLL 里读到的一致
+        var matchedDlls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // 声明的 GUID 在其中读到的 DLL
+        foreach (var (i, e, dlls) in entries)
+        {
+            var metas = dlls.SelectMany(d => read.TryGetValue(d, out var x) ? x : Enumerable.Empty<PluginMetadata>()).ToList();
+            var byGuid = metas.Where(p => p.Guid == e.Guid).ToList();
+            foreach (var p in byGuid) matchedDlls.Add(p.DllPath);
+            var notRead = dlls.Where(d => !read.ContainsKey(d)).Select(d => Rel(d)).ToList();
+            if (byGuid.Count == 0)
+                f.Add(Err("E_PLUGIN_GUID_MISMATCH", "#/plugins/" + i + "/guid", "声明的 GUID " + e.Guid + " 在 DLL 里读不到：" + string.Join(", ", dlls.Select(Rel)) + (notRead.Count > 0 ? "（其中读不出元数据：" + string.Join(", ", notRead) + "）" : "")));
+            else if (!byGuid.Any(p => p.Version == e.Version))
+                f.Add(Err("E_PLUGIN_VERSION_MISMATCH", "#/plugins/" + i + "/version", "声明的版本 " + e.Version + " 与 DLL 里读到的 " + string.Join(" / ", byGuid.Select(p => p.Version).Distinct()) + " 不一致（" + string.Join(", ", byGuid.Select(p => Rel(p.DllPath)).Distinct()) + "）"));
+        }
+
+        // plugins/ 下未声明的 DLL（只警告：导入照常成功，BepInEx 会加载它）
+        foreach (var dll in allDlls)
+            if (!declaredFiles.Contains(dll))
+                f.Add(Warn("W_PLUGIN_UNDECLARED_DLL", Rel(dll), "plugins/ 下的 DLL 不在任一 plugins[].path 的覆盖范围内；它随 plugins/ 目录联接一起进入游戏，但启动器不核对它的 GUID/版本/依赖"));
+        // 已声明的 DLL 里还藏着别的插件（例如一个 DLL 含多个 BepInPlugin）才提醒；声明本身 GUID 不符的那条 DLL 已经由 E_PLUGIN_GUID_MISMATCH 报错，不再重复
+        foreach (var p in r.FoundPlugins)
+            if (!declaredGuids.Contains(p.Guid) && matchedDlls.Contains(p.DllPath))
+                f.Add(Warn("W_PLUGIN_UNDECLARED_DLL", Rel(p.DllPath), "DLL 里的插件 " + p.Guid + "（" + p.Name + " " + p.Version + "）未在 plugins[] 声明；启动器只按已声明的插件做依赖检查"));
+        foreach (var g in r.FoundPlugins.GroupBy(p => p.Guid, StringComparer.Ordinal))
+            if (g.Select(p => p.DllPath).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+                f.Add(Err("E_PLUGIN_GUID_DUP", string.Join(", ", g.Select(p => Rel(p.DllPath)).Distinct(StringComparer.OrdinalIgnoreCase)), "同一插件 GUID " + g.Key + " 出现在多个 DLL 里，启动器无法判断该用哪个"));
+
+        // 硬依赖必须写进 depends（§6.7，以 DLL 为准）；软依赖未声明只提醒。软硬以 BepInDependency 的 flags 为准：
+        // HardDependency = 1（不写也是它）、SoftDependency = 2（SrmMetadataReader.DependencyFlags）
+        var ownAll = new HashSet<string>(declaredGuids, StringComparer.Ordinal);
+        foreach (var p in r.FoundPlugins) ownAll.Add(p.Guid);
+        foreach (var p in r.FoundPlugins)
+        {
+            var where = Rel(p.DllPath);
+            foreach (var d in p.Dependencies)
+            {
                 if (d.IsSoft)
                 {
-                    r.Notes.Add("软依赖（不强制）: " + d.Guid + (d.MinimumVersion is null ? "" : " >= " + d.MinimumVersion) + "（" + PathUtil.Rel(packageDir, x.DllPath) + "）");
+                    // 软依赖：不强制写进 depends，也不参与「依赖缺失 → 无法生效」，只提醒（与参考实现同码）。
+                    // 目标是同包插件时同样提醒（参考实现的字节扫描分不出来），但注明已满足。
+                    if (!m.Depends.Any(x => x.Guid == d.Guid))
+                        f.Add(Warn("W_PLUGIN_DLL_DEP_UNDECLARED", where, p.Name + " 软依赖 " + d.Guid + " 未在 depends 声明" + (ownAll.Contains(d.Guid) ? "（该 GUID 是同包插件，已满足）" : "（宿主不在时插件一般自己跳过）")));
                     continue;
                 }
-                if (dep is null)
+                if (ownAll.Contains(d.Guid)) continue;
+                var idx = m.Depends.FindIndex(x => x.Guid == d.Guid);
+                if (idx < 0)
                 {
-                    r.Errors.Add("DLL 硬依赖未在 depends 声明: " + d.Guid + (d.MinimumVersion is null ? "" : " >= " + d.MinimumVersion) + "（" + PathUtil.Rel(packageDir, x.DllPath) + "）");
+                    f.Add(Err("E_PLUGIN_HARD_DEP_UNDECLARED", where, p.Name + " 的硬依赖 " + d.Guid + (d.MinimumVersion is null ? "" : " ≥ " + d.MinimumVersion) + " 未在 depends 声明（以 DLL 为准）"));
                     continue;
                 }
-                if (d.MinimumVersion is not null && SemanticVersion.TryParse(d.MinimumVersion, out var minVer) && dep.Range is not null && !dep.Range.IsAny && !dep.Range.IsSatisfiedBy(minVer))
-                    r.Errors.Add("depends[" + d.Guid + "].version「" + dep.Range + "」不包含 DLL 要求的最低版本 " + d.MinimumVersion + "（" + PathUtil.Rel(packageDir, x.DllPath) + "）");
+                var dep = m.Depends[idx];
+                if (!d.IsSoft && d.MinimumVersion is not null && SemanticVersion.TryParse(d.MinimumVersion, out var minVer) && !dep.Range.IsAny && !dep.Range.IsSatisfiedBy(minVer))
+                    f.Add(Err("E_DEP_RANGE_EXCLUDES_DLL_MIN", "#/depends/" + idx + "/version", "depends[" + idx + "].version「" + dep.Version + "」不包含 DLL 要求的最低版本 " + d.MinimumVersion + "（" + where + "）"));
             }
+        }
+        // 包内插件互相硬依赖 = 成环
+        for (int a = 0; a < r.FoundPlugins.Count; a++)
+            for (int b = a + 1; b < r.FoundPlugins.Count; b++)
+            {
+                var pa = r.FoundPlugins[a]; var pb = r.FoundPlugins[b];
+                if (pa.Guid == pb.Guid) continue;
+                if (pa.Dependencies.Any(d => d.Guid == pb.Guid && !d.IsSoft) && pb.Dependencies.Any(d => d.Guid == pa.Guid && !d.IsSoft))
+                    f.Add(Err("E_DEP_CYCLE", Rel(pa.DllPath) + ", " + Rel(pb.DllPath), "插件 " + pa.Guid + " 与 " + pb.Guid + " 互相硬依赖，成环"));
+            }
+
+        // ================= content/（§6.8）=================
+        var depGuids = new HashSet<string>(m.Depends.Select(d => d.Guid), StringComparer.Ordinal);
+        var covered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // 小写相对路径（文件或目录）
+        var stageTypes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var targets = new Dictionary<string, string>(StringComparer.Ordinal);
+        var formats = new HashSet<string>(StringComparer.Ordinal);
+        int assetCount = 0;
+        bool contentJson( string path, string code, string loc, out JsonDocument? doc)
+        {
+            var sj = StrictJsonReader.ReadFile(path, null);
+            doc = sj.Document;
+            if (sj.Document is null) f.Add(Err(sj.Kind == "ENCODING" ? "E_CONTENT_ENCODING" : code, loc, sj.Problems[0]));
+            else foreach (var p in sj.Problems) f.Add(Err(code, loc, p));
+            return sj.Document is not null;
+        }
+        // 任务 v1 内容文件只查文件层（编码 / 大小 / 语法 / 重复键 / 根是对象），错误码与参考实现同名；字段级规则（E_MISSION1_FIELD 等）不查
+        void missionV1Json(string file)
+        {
+            var sj = StrictJsonReader.ReadFile(file, null);
+            var loc = Rel(file);
+            if (sj.Document is null)
+            {
+                var code = sj.Kind == "ENCODING" ? "E_MISSION1_ENCODING" : sj.Kind == "SIZE" ? "E_MISSION1_SIZE" : sj.Kind == "IO" ? "E_MISSION1_IO" : "E_MISSION1_JSON";
+                f.Add(Err(code, loc, sj.Problems[0]));
+                return;
+            }
+            foreach (var p in sj.Problems) f.Add(Err("E_MISSION1_DUP_KEY", loc, p));
+            if (sj.Document.RootElement.ValueKind != JsonValueKind.Object)
+                f.Add(Err("E_MISSION1_ROOT", loc, "任务 v1 文件的根必须是对象，实际是 " + ManifestLoader.TypeName(sj.Document.RootElement) + "（任务内部字段由 skill 校验器查，启动器不查）"));
+        }
+        void bundle(string file)
+        {
+            // 负责人定案 L13：签名不是 UnityFS / 头解析不了 / size 字段 ≠ 文件大小 → 错误；格式版本 ≠ 8 或修订号不在已知列表 → 警告；两者同时不符只报错误
+            var bc = BundleHeader.Check(file);
+            if (!bc.HeaderOk) { f.Add(Err("E_BUNDLE_HEADER", Rel(file), "不是 UnityFS bundle：" + bc.Message)); return; }
+            if (!bc.SizeOk) { f.Add(Err("E_BUNDLE_HEADER", Rel(file), bc.SizeProblem + "（bundle 头的 size 字段必须等于文件大小，文件可能不完整或不是这个 bundle）")); return; }
+            if (!bc.VersionOk) f.Add(Warn("W_BUNDLE_HEADER_MISMATCH", Rel(file), bc.VersionProblem + "；游戏是 2022.3.62f2、格式版本 8"));
         }
 
-        // ---- content ----
-        foreach (var c in m.Content)
+        for (int i = 0; i < m.Content.Count; i++)
         {
-            var full = Path.Combine(packageDir, ContentFormats.ToWindows(c.Path));
-            if (!ContentFormats.TryGet(c.Format, out var fmt)) { r.Errors.Add("未知内容格式: " + c.Format); continue; }
-            if (c.Format == "more-actions")
+            var c = m.Content[i];
+            if (!ContentFormats.TryGet(c.Format, out var fmt)) continue;   // Schema 已报
+            var loc = "#/content/" + i;
+            var full = SafeAbs(c.Path);
+            if (full is null || !(File.Exists(full) || Directory.Exists(full)))
+            { f.Add(Err("E_CONTENT_PATH_MISSING", loc + "/path", "content[" + i + "].path='" + c.Path + "' 在包里不存在")); continue; }
+            var isFile = File.Exists(full);
+            if (isFile != IsFileFormat(c.Format))
+                f.Add(Err("E_CONTENT_PATH_KIND", loc + "/path", c.Format + " 的 path 应指向一个" + (IsFileFormat(c.Format) ? "文件" : "目录") + "，实际是" + (isFile ? "文件" : "目录") + "：" + c.Path));
+            covered.Add(LowerRel(full));
+            formats.Add(c.Format);
+            if (fmt.HostGuid is null) f.Add(Warn("W_CONTENT_HOST_GUID_UNKNOWN", loc, c.Format + " 的宿主插件 GUID 规范里还没定，启动器无法检查宿主是否在"));
+            else if (!depGuids.Contains(fmt.HostGuid) && !ownAll.Contains(fmt.HostGuid))
+                f.Add(Warn("W_DEP_HOST_NOT_DECLARED", loc, c.Format + " 的宿主插件 " + fmt.HostGuid + " 没写进 depends；宿主不在时这条内容不会生效"));
+
+            var fact = new ContentFact { Format = c.Format, Name = c.Name, SourcePath = c.Path };
+            switch (c.Format)
             {
-                if (!Directory.Exists(full)) { r.Errors.Add("content[].path 不存在: " + c.Path); continue; }
-                if (!File.Exists(Path.Combine(full, "action.json"))) r.Warnings.Add("more-actions 目录缺 action.json: " + c.Path);
-                r.Facts.Add(new ContentFact { Format = c.Format, Name = c.Name, SourcePath = c.Path, Landing = "plugins/" + c.Path.Substring("plugins/".Length) });
-                continue;
-            }
-            if (fmt.Granularity == "file-symlink")
-            {
-                if (!File.Exists(full)) { r.Errors.Add("content[].path 不存在（应为文件）: " + c.Path); continue; }
-                if (!full.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) r.Errors.Add("custom-missions-v1 的内容必须是 .json 文件: " + c.Path);
-                try { using var doc = JsonDocument.Parse(File.ReadAllText(full), new JsonDocumentOptions { MaxDepth = 64 }); }
-                catch (JsonException ex) { r.Errors.Add("content[].path 不是合法 JSON: " + c.Path + "（" + ex.Message + "）"); }
-                r.Facts.Add(new ContentFact { Format = c.Format, Name = c.Name, SourcePath = c.Path, Landing = ContentFormats.RelativeLanding(fmt, c.Name) });
-            }
-            else
-            {
-                if (!Directory.Exists(full)) { r.Errors.Add("content[].path 不存在（应为目录）: " + c.Path); continue; }
-                if (c.Format == "sfmpoc-map")
-                {
-                    var mj = Path.Combine(full, "map.json");
-                    if (!File.Exists(mj)) { r.Errors.Add("sfmpoc-map 缺 map.json: " + c.Path); }
-                    else
+                case "more-actions":
+                    fact.Landing = ContentFormats.NormalizeRelative(c.Path);
                     {
-                        var f = ReadJsonFields(mj, "id", "stageType", "sceneName", r, c.Path);
-                        if (f.TryGetValue("id", out var id) && id != c.Name) r.Errors.Add("sfmpoc-map 的 name「" + c.Name + "」必须等于 map.json 的 id「" + id + "」");
-                        r.Facts.Add(new ContentFact { Format = c.Format, Name = c.Name, SourcePath = c.Path, StageType = f.GetValueOrDefault("stageType"), SceneName = f.GetValueOrDefault("sceneName"), Landing = ContentFormats.RelativeLanding(fmt, c.Name) });
+                        var aj = Path.Combine(full, "action.json");
+                        if (!File.Exists(aj)) f.Add(Err("E_CONTENT_FILE_MISSING", loc, "more-actions 目录缺 action.json：" + c.Path));
+                        else if (contentJson(aj, "E_CONTENT_JSON", Rel(aj), out _) && !string.Equals(Path.GetFileName(full), c.Name, StringComparison.Ordinal))
+                            f.Add(Err("E_CONTENT_NAME_MISMATCH", loc + "/name", "more-actions 的 name 必须等于目录名：name='" + c.Name + "'，目录 '" + Path.GetFileName(full) + "'"));
                     }
-                }
-                else if (c.Format == "customstage")
-                {
-                    var sj = Path.Combine(full, "stage.json");
-                    if (!File.Exists(sj)) r.Errors.Add("customstage 缺 stage.json: " + c.Path);
-                    else
+                    break;
+                case "sfmpoc-map":
+                    fact.Landing = ContentFormats.RelativeLanding(fmt, c.Name);
                     {
-                        var f = ReadJsonFields(sj, "id", "templateStage", r, c.Path);
-                        if (f.TryGetValue("id", out var id) && int.TryParse(id, out var n) && n < 16) r.Errors.Add("customstage 关卡 id 必须 ≥ 16: " + id);
-                        r.Facts.Add(new ContentFact { Format = c.Format, Name = c.Name, SourcePath = c.Path, StageType = f.GetValueOrDefault("id"), SceneName = f.GetValueOrDefault("templateStage"), Landing = ContentFormats.RelativeLanding(fmt, c.Name) });
+                        var mj = Path.Combine(full, "map.json");
+                        if (!File.Exists(mj)) f.Add(Err("E_CONTENT_FILE_MISSING", loc, "sfmpoc-map 缺 map.json：" + c.Path));
+                        else if (contentJson(mj, "E_CONTENT_JSON", Rel(mj), out var doc))
+                        {
+                            var rootEl = doc!.RootElement;
+                            var id = Field(rootEl, "id"); var stage = Field(rootEl, "stageType"); var scene = Field(rootEl, "sceneName");
+                            if (id.Length > 0 && id != c.Name) f.Add(Err("E_CONTENT_NAME_MISMATCH", loc + "/name", "sfmpoc-map 的 name 必须等于 map.json 的 id：name='" + c.Name + "'，id='" + id + "'"));
+                            if (stage.Length > 0)
+                            {
+                                fact.StageType = stage;
+                                if (stageTypes.TryGetValue(stage.ToLowerInvariant(), out var other)) f.Add(Err("E_CONTENT_CONFLICT_KEY", loc, "stageType '" + stage + "' 与 content[" + other + "] 重复"));
+                                else stageTypes[stage.ToLowerInvariant()] = i.ToString();
+                            }
+                            fact.SceneName = scene.Length > 0 ? scene : null;
+                        }
                     }
-                }
-                else
-                    r.Facts.Add(new ContentFact { Format = c.Format, Name = c.Name, SourcePath = c.Path, Landing = ContentFormats.RelativeLanding(fmt, c.Name, c.Path) });
+                    break;
+                case "customstage":
+                    fact.Landing = ContentFormats.RelativeLanding(fmt, c.Name);
+                    {
+                        var sj2 = Path.Combine(full, "stage.json");
+                        if (File.Exists(sj2) && contentJson(sj2, "E_CONTENT_JSON", Rel(sj2), out var doc))
+                        { var st = Field(doc!.RootElement, "id"); fact.StageType = st.Length > 0 ? st : null; var ts = Field(doc!.RootElement, "templateStage"); fact.SceneName = ts.Length > 0 ? ts : null; }
+                    }
+                    break;
+                case "custom-missions-v1":
+                    fact.Landing = ContentFormats.RelativeLanding(fmt, c.Name);
+                    if (!string.Equals(Path.GetFileNameWithoutExtension(full), c.Name, StringComparison.Ordinal))
+                        f.Add(Warn("W_CONTENT_NAME_DIFFERS", loc + "/name", "name='" + c.Name + "' 与文件名 '" + Path.GetFileName(full) + "' 不同；游戏里显示的是文件名"));
+                    break;
+                default:
+                    fact.Landing = ContentFormats.RelativeLanding(fmt, c.Name, c.Path);
+                    if (c.Format != "texture-replacer" && c.Format != "anim-replacer" && !string.Equals(Path.GetFileName(full.TrimEnd('\\', '/')), c.Name, StringComparison.Ordinal))
+                        f.Add(Warn("W_CONTENT_NAME_DIFFERS", loc + "/name", "name='" + c.Name + "' 与目录名 '" + Path.GetFileName(full.TrimEnd('\\', '/')) + "' 不同"));
+                    break;
             }
-            if (!fmt.Deployable)
+            r.Facts.Add(fact);
+            if (!fmt.Deployable && !r.UndeployedFormats.Contains(c.Format))
             {
-                r.Warnings.Add("内容格式「" + c.Format + "」闸门未通过，本版只导入不部署: " + c.Path + "（" + fmt.GateNote + "）");
-                if (!r.UndeployedFormats.Contains(c.Format)) r.UndeployedFormats.Add(c.Format);
+                r.UndeployedFormats.Add(c.Format);
+                f.Add(Warn("W_CONTENT_GATE_UNVERIFIED", Rel(full), "内容格式「" + c.Format + "」闸门未通过，本版只导入不部署（" + fmt.GateNote + "）"));
+            }
+
+            // 文件层：白名单 / 系统垃圾 / JSON 可解析 / bundle 头
+            var files = isFile ? new List<string> { full } : Walk(full);
+            foreach (var file in files)
+            {
+                var lr = LowerRel(file);
+                if (IsJunk(lr)) { f.Add(Warn("W_FILETYPE_SYSTEM_JUNK", Rel(file), "系统垃圾文件；部署时会一起进入游戏，建议删除")); continue; }
+                if (PackTables.AssetExts.Contains(Path.GetExtension(lr), StringComparer.Ordinal)) assetCount++;
+                if (!PackTables.FileAllowed(lr, PackTables.ContentExts.TryGetValue(c.Format, out var exts) ? exts : null, c.Format))
+                { f.Add(Err("E_FILETYPE_NOT_ALLOWED", Rel(file), c.Format + " 不允许此后缀（mod-json-v1 §4 白名单：" + JoinExts(c.Format) + "）")); continue; }
+                if (lr.EndsWith(".json", StringComparison.Ordinal))
+                {
+                    if (c.Format == "custom-missions-v1") missionV1Json(file);   // 文件层：可解析、根是对象；任务内部字段由 skill 查（M16）
+                    else contentJson(file, "E_CONTENT_JSON", Rel(file), out _);
+                }
+                else if (lr.EndsWith(".bundle", StringComparison.Ordinal)) bundle(file);
+            }
+
+            // 落点冲突（§4 对照表；小写比较）
+            var targetBase = c.Format is "texture-replacer" or "anim-replacer" ? null : c.Format == "more-actions" ? fact.Landing : ContentFormats.RelativeLanding(fmt, c.Name);
+            IEnumerable<string> targetsHere = targetBase is null
+                ? files.Select(file => ContentFormats.RelativeLanding(fmt, c.Name, Rel(file)))
+                : new List<string> { targetBase };
+            foreach (var t in targetsHere)
+            {
+                if (t.Length == 0) continue;
+                var key = ContentFormats.NormalizeRelative(t).ToLowerInvariant();
+                if (targets.TryGetValue(key, out var first)) f.Add(Err("E_CONTENT_CONFLICT_KEY", loc, "落点 " + ContentFormats.NormalizeRelative(t) + " 与 content[" + first + "] 相同"));
+                else targets[key] = i.ToString();
             }
         }
-        if (m.Plugins.Count > 0 && !Directory.Exists(pluginsRoot))
-            r.Warnings.Add("声明了 plugins 但包内没有 plugins/ 目录");
+        if (formats.Contains("custom-missions-v1") && formats.Contains("custom-missions-v2"))
+            f.Add(Warn("W_MISSION_V1_V2_BOTH", "", "同一包里同时有 custom-missions-v1 与 custom-missions-v2 的任务；两代宿主同时在场时以哪一代为准未定"));
+        if (!m.SaveRisk && (formats.Contains("custom-missions-v1") || formats.Contains("custom-missions-v2") || formats.Contains("cosplay-part") || formats.Contains("cosplay-material")))
+            f.Add(Warn("W_REDLINE_SAVERISK_FALSE", "", "saveRisk=false 但包里有任务 / 换装内容：换装与带选项的任务可能写入存档，请确认"));
+
+        // ================= 包级：plugins/ 白名单、未引用文件、icon.png、资源（§6.8 §6.9）=================
+        if (pluginsDir is not null && Directory.Exists(pluginsDir))
+            foreach (var file in Walk(pluginsDir))
+            {
+                var lr = LowerRel(file);
+                if (IsJunk(lr)) { f.Add(Warn("W_FILETYPE_SYSTEM_JUNK", Rel(file), "系统垃圾文件；部署时会一起进入游戏，建议删除")); continue; }
+                if (!PackTables.FileAllowed(lr, null, null))
+                    f.Add(Err("E_FILETYPE_NOT_ALLOWED", Rel(file), "plugins/ 下不允许此后缀（mod-json-v1 §4 白名单：" + string.Join(" ", PackTables.PluginDirExts) + "）"));
+                else if (lr.EndsWith(".bundle", StringComparison.Ordinal)) bundle(file);
+            }
+        var allContentExts = PackTables.AllContentExts;
+        foreach (var file in Walk(packageDir))
+        {
+            var lr = LowerRel(file);
+            if (PackTables.RootFiles.Contains(lr, StringComparer.OrdinalIgnoreCase) || lr.StartsWith("plugins/", StringComparison.Ordinal)) continue;
+            if (covered.Any(c => lr == c || lr.StartsWith(c + "/", StringComparison.Ordinal))) continue;
+            if (IsJunk(lr)) { f.Add(Warn("W_FILETYPE_SYSTEM_JUNK", Rel(file), "系统垃圾文件，不会进入游戏；建议删除")); continue; }
+            if (!PackTables.FileAllowed(lr, null, null) && !PackTables.FileAllowed(lr, allContentExts, null))
+                f.Add(Err("E_FILETYPE_NOT_ALLOWED", Rel(file), "包里出现规范没有定义的文件类型（不在 plugins/ 白名单，也不在任何内容格式的白名单）"));
+            else f.Add(Warn("W_PACK_UNREFERENCED_FILE", Rel(file), "不在 mod.json 任何一条声明的覆盖范围内，部署时不会被带上"));
+        }
+        var icon = Path.Combine(packageDir, "icon.png");
+        if (File.Exists(icon))
+        {
+            var pc = PngStructure.Check(icon);
+            if (!pc.Ok) f.Add(Err("E_ICON_INVALID", "icon.png", "icon.png 不是可解码的 PNG：" + pc.Message));
+            else if (pc.Width != 256 || pc.Height != 256) f.Add(Warn("W_ICON_SIZE", "icon.png", "icon.png 是 " + pc.Width + "×" + pc.Height + "，建议 256×256"));
+        }
+        if (assetCount > 0)
+        {
+            f.Add(Warn("W_REDLINE_ASSETS_PROVENANCE", "", "包里带 " + assetCount + " 个资源文件（贴图 / 模型 / 音频 / 字体 / bundle）；来源与授权由维护者负责，请核对 README 与 CREDITS"));
+            if (!File.Exists(Path.Combine(packageDir, "README.md"))) f.Add(Warn("W_REDLINE_NO_README", "", "带资源的包没有 README.md"));
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var x in f.ToList()) if (!seen.Add(x.ToString())) f.Remove(x);
         return r;
     }
 
-    private static List<PluginMetadata> ReadDll(string dll, PackageInspection r)
-    {
-        var before = r.FoundPlugins.Count;
-        if (!SrmMetadataReader.TryRead(dll, out var metas, out var err))
-        {
-            if (err is not null) r.Warnings.Add("DLL 读不出 .NET 元数据（按原生/非托管 DLL 处理，不参与依赖判断）: " + Path.GetFileName(dll) + " — " + err);
-            return new();
-        }
-        foreach (var p in metas) r.FoundPlugins.Add(p);
-        if (metas.Count == 0) r.Notes.Add("DLL 里没有 BepInPlugin（依赖库或资源程序集）: " + Path.GetFileName(dll));
-        return r.FoundPlugins.Skip(before).ToList();
-    }
-
-    private static Dictionary<string, string> ReadJsonFields(string path, params string[] fields)
-    {
-        var d = new Dictionary<string, string>();
-        try
-        {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { MaxDepth = 128, AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return d;
-            foreach (var p in doc.RootElement.EnumerateObject())
-            {
-                if (Array.IndexOf(fields, p.Name) < 0) continue;
-                d[p.Name] = p.Value.ValueKind switch
-                {
-                    JsonValueKind.String => p.Value.GetString() ?? "",
-                    JsonValueKind.Number => p.Value.GetRawText(),
-                    JsonValueKind.True => "true",
-                    JsonValueKind.False => "false",
-                    _ => p.Value.ValueKind.ToString(),
-                };
-            }
-        }
-        catch (Exception ex) when (ex is JsonException or IOException)
-        {
-            d["__error"] = ex.Message;
-        }
-        return d;
-    }
-
-    private static Dictionary<string, string> ReadJsonFields(string path, string a, string b, string c, PackageInspection r, string rel)
-    {
-        var d = ReadJsonFields(path, a, b, c);
-        if (d.TryGetValue("__error", out var e)) r.Errors.Add("JSON 无法解析: " + rel + "/map.json — " + e);
-        return d;
-    }
-
-    private static Dictionary<string, string> ReadJsonFields(string path, string a, string b, PackageInspection r, string rel)
-    {
-        var d = ReadJsonFields(path, a, b);
-        if (d.TryGetValue("__error", out var e)) r.Errors.Add("JSON 无法解析: " + rel + "/stage.json — " + e);
-        return d;
-    }
+    private static string JoinExts(string format)
+        => PackTables.ContentExts.TryGetValue(format, out var e) && e is not null ? string.Join(" ", e) : "animbundle / *.animbundle";
 }

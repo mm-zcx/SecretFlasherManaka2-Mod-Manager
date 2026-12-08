@@ -88,9 +88,11 @@ doctor.py 自检（SKILL.md 第一步先跑）：
 
 - **退出码**：0（无错误）/ 1（有错误）/ 2（工具自身失败：参数错误、jsonschema 不可用、报告目录落在包内等；#3 定案 C1）。2 把「工具坏了」和「包不合格」分开，自动化只看退出码就能分清。
 - **报告**：上述 JSON 加一段 Markdown 摘要，写在包目录之外的 `reports/`，包目录保持纯净。
-- **与启动器校验的关系**（#3 定案 B7、B8）：共享同一份 JSON Schema 与同一个用例集——用例集放 `schemas/mod-json/cases/`，从零建起，现 103 条（合法 38 / 非法 65，以该目录的 README.md 为准；#19 阶段 1d 新增 `filetype-bytes-not-allowed`、`ok-plugin-toml` 两条）；改一条规则前先加用例、再改实现。Schema 之外每个实现各写一份手写规则（约 42 条；C# / Python 两份实现在纯 Schema 层对 101 条用例 98 条结论一致，3 条差异全在解析层，见 docs/research/probe-jsonschema-net.md）。解析层要求两边相同：严格 UTF-8 解码、拒绝 BOM、拒绝重复键。没有共享代码的约束（skill 用 Python，启动器用 C#，#12）。
+- **与启动器校验的关系**（#3 定案 B7、B8）：共享同一份 JSON Schema 与同一个用例集——用例集放 `schemas/mod-json/cases/`，从零建起，现 107 条（合法 41 / 非法 66，以该目录的 README.md 为准；#19 阶段 1d–1f：`bundle-bad` 移为 valid `warn-bundle-version-mismatch`，新增 invalid `bundle-not-unityfs`、`bundle-size-mismatch`、`filetype-bytes-not-allowed`，valid `ok-plugin-pdb`、`warn-plugin-dll-dep-undeclared`（L19 改名前叫 `warn-plugin-hard-dep-heuristic`）、`ok-plugin-toml`）；改一条规则前先加用例、再改实现。Schema 之外每个实现各写一份手写规则（约 42 条；C# / Python 两份实现在纯 Schema 层对 101 条用例 98 条结论一致，3 条差异全在解析层，见 docs/research/probe-jsonschema-net.md）。解析层要求两边相同：严格 UTF-8 解码、拒绝 BOM、拒绝重复键。没有共享代码的约束（skill 用 Python，启动器用 C#，#12）。
+- **用例集格式**（`schemas/mod-json/cases/cases.json`，#19 阶段 1f）：每条用例的 `expect` 列**必须出现**的码（valid：`warnings` / `needsInGame`；invalid：`errors` 恰好相等），另有两个可选字段 `expect.notWarnings` / `expect.notNeedsInGame` 列**不许出现**的码（「不发」方向，valid、invalid 都能写；现 17 条用例带「不发」断言），用来钉住 must-include 查不出多发的盲区。断言口径仍是 must-include + not，不是精确相等（L9 不变）。硬依赖的正反用例还没有——Python 读不了 `BepInDependency`，两边预期不同；用例集需要一个「按实现分期望」的格式（例如 `expectByImpl`）和第四个带硬依赖的真实夹具，交建设地图。
 - skill 产出的 mod.json 必须同时过 Schema 与 mod-json-v1 §6 条款校验；0 错误才算「生成完成」。
 - 用词对应「检查结果三档」的前两档：`errors` = 错误，`warnings` = 警告。校验器没有「提示」档；`needsInGame` 不是错误也不是警告。
+- **错误码清单规则（#3 负责人定案 L15）**：校验器会发出的每一个码都必须列在 `.agents/skills/sfm2-mod-kit/references/error-codes.md`（码名、档位、触发条件、修法）；加新码先补这份文档再改实现，删码同步删文档。#19 阶段 1d 发现漏列 `W_NAME_LANG_MISSING`、`W_LANG_CASE`、`W_GAMEVERSIONS_LACKS_LOCAL`，已由 skill 侧补齐（提交 e32c0e3）。启动器的错误码与本文件同名（见 docs/specs/launcher-requirements-v1.md M16）。**L19（2026-12-08）**：error-codes.md 是两份实现**共用**的登记表，加「发出方」列；启动器导入期独有的 5 个码入表（`E_PLUGIN_HARD_DEP_UNDECLARED`、`E_DEP_RANGE_EXCLUDES_DLL_MIN`、`E_PLUGIN_GUID_DUP`、`W_PLUGIN_DLL_UNREADABLE`、`W_CONTENT_GATE_UNVERIFIED`），启用期 / 规则表的码不进表。码改名：`W_PLUGIN_HARD_DEP_HEURISTIC` → `W_PLUGIN_DLL_DEP_UNDECLARED`（旧名会诱导用户把可选依赖写成必装项），用例 `valid/warn-plugin-hard-dep-heuristic` 随之改名 `warn-plugin-dll-dep-undeclared`。落地方式（#19 阶段 1f）：`test_cases.py` 第 6 项机检——用 `ast` 扫三个脚本会发出的码，与 `references/error-codes.md` 双向比对（本轮：字面量 103 个、表内 114 个）。
 
 ## 6 生成约定
 
@@ -162,7 +164,7 @@ skill 自己不启动游戏。
 
 ## 10 与下游的衔接（2026-12-08 现状）
 
-- **#19 skill 原型 → 进行中，参考实现在 `.agents/skills/sfm2-mod-kit/`**：已交出 doctor.py、校验器 0.2.1（#19 阶段 1d 起）、用例集测试脚本、日志判读脚本、任务 v1 生成器、部署命令打印脚本与各格式的事实卡 / 说明；3 个盲测任务包都生成成功（2–4 分钟）。还没做的：进游戏验证与 §7 的回填、纯配置型动作包能否生效、Blender 是否必需、interop 临时索引工具的形态。
+- **#19 skill 原型 → 进行中，参考实现在 `.agents/skills/sfm2-mod-kit/`**：已交出 doctor.py、校验器 0.2.3（#19 阶段 1f）、用例集测试脚本、日志判读脚本、任务 v1 生成器、部署命令打印脚本与各格式的事实卡 / 说明；3 个盲测任务包都生成成功（2–4 分钟）。还没做的：进游戏验证与 §7 的回填、纯配置型动作包能否生效、Blender 是否必需、interop 临时索引工具的形态。
 - **#10 启动器原型 → 进行中**：启动器一侧的 C# 校验器已与用例集交叉核对一次——方向一致 65 条；真分歧 2 条（`content[].path` 在 `plugins/` 下原型只警告；`authors` 重复与否规范自身含糊），两处已在 #3 定案并写进 mod-json-v1 §6；不可比 8 条（假 DLL 只有文件头，读不出元数据）改用真实编译的最小 DLL 夹具；启动器未查 26 条全是内容内部规则，按 B7 留给 skill。
 - **#3 规格汇编 → 本文档已汇编**；校对记录见 docs/specs/crosscheck-v1.md。
 - **建设地图** → 事实卡、校验器、模板以原型为基础继续建，不另起炉灶。
@@ -178,7 +180,7 @@ skill 自己不启动游戏。
 | interop 临时索引工具的具体形态 | 只定了「运行时从本机 interop 生成临时索引，不进仓库」 | #19 实测 | §8 |
 | 「每种内容类型的关键行表」的内容 | 占位；原型 `log-lines.json` 30 条里 23 条是推测 | #19 进游戏验证 | §7 |
 | 日志判读脚本的结论与退出码（`undetermined`、退出码 2） | 原型做法 | 负责人（规范未定） | §7 |
-| 用例集断言用「必须包含」还是「恰好相等」 | **已定（2026-12-08）**：v1 保持「必须包含」（少发会红，多发不会） | 「恰好相等」交给建设地图，前提：测试脚本固定 `SFM2_GAME_DIR`、`SFM2_GAME_VERSION` 等环境变量 | §5 |
+| 用例集断言用「必须包含」还是「恰好相等」 | **已定（2026-12-08）**：v1 保持「必须包含」（少发会红）；多发的盲区用 `expect.notWarnings` / `expect.notNeedsInGame`「不发」断言钉住（#19 阶段 1f，现 17 条），口径仍是 must-include + not，不是精确相等 | 「恰好相等」交给建设地图，前提：测试脚本固定 `SFM2_GAME_DIR`、`SFM2_GAME_VERSION` 等环境变量 | §5 |
 | 缺 jsonschema 时由代理在输出目录自建 venv | **已定（2026-12-08）**：允许；「不自动安装」= 不装进全局或系统环境，§4 已按此改写 | — | §4 |
 | Claude Code 侧 `.claude/skills/` 用拷贝还是目录联接 | 未定，由使用者选择 | 使用者 | §3 |
 | 校验器错误码的具体清单 | 随 #19 原型建立，现见 `.agents/skills/sfm2-mod-kit/references/error-codes.md` | #19 | §5 |

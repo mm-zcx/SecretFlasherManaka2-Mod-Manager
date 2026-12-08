@@ -61,7 +61,7 @@
 
 **正面**
 
-- M12 由框架自带的库直接满足：零第三方依赖，不加载、不执行 mod 程序集，天然免疫恶意 mod 代码（docs/research/probe-srm-plugin-metadata.md:45、:57）。
+- M12 由框架自带的库直接满足：零第三方依赖，不加载、不执行 mod 程序集，天然免疫恶意 mod 代码（docs/research/probe-srm-plugin-metadata.md:47、:59）。
 - 读 DLL 特性，以及目录联接的建、删、识别，都已在 net6.0 上实测（§6），原定「.NET 10 上重编译确认」的待验证项随之消失。
 - 零安装开工，VS 2022 可以直接打开 net6.0 工程（docs/research/launcher-tech-selection-brief.md:31、:33）；强类型加编译期报错，利于代理调试（简报标为推断，docs/research/launcher-tech-selection-brief.md:53）；核心是纯类库，业务逻辑可以单元测试（docs/research/launcher-tech-selection-brief.md:51）；同类工具已有 .NET / WPF 先例（KKManager，docs/research/launcher-tech-selection-brief.md:55）；框架依赖发布只有几 MB（docs/research/launcher-tech-selection-brief.md:71）。
 
@@ -99,18 +99,19 @@
 - 删目录联接不伤目标：`rmdir` 与非递归 `Directory.Delete` 只摘联接（docs/research/probe-junction-behavior.md:14）；`Directory.Delete(link, true)`、`rd /s /q`、`Remove-Item -Recurse` 三种递归删除都不穿入目标（docs/research/probe-junction-behavior.md:15）。
 - 符号链接要特权：提权下 `mklink /D` 成功（docs/research/probe-junction-behavior.md:18）；非提权且开发者模式未开时失败，报「你没有足够的权限执行此操作。」（docs/research/probe-junction-behavior.md:19）。
 - JSON Schema 库：JsonSchema.Net 6.0.3 在 net6.0 上对 101 条用例与 Python jsonschema 4.26.0 结论 98 条一致，3 条差异全在解析层（BOM、非 UTF-8、重复键），Schema 能力上零差异（docs/research/probe-jsonschema-net.md）。
-- 只读解析 .NET 元数据：System.Reflection.Metadata 在 net6.0 上零 PackageReference、全程不调 `Assembly.Load`，读出 9/9 个样本 DLL 的 BepInPlugin / BepInDependency（docs/research/probe-srm-plugin-metadata.md:6、:22），与字节扫描交叉验证一致（docs/research/probe-srm-plugin-metadata.md:38）；IL2CPP 插件同样成功（docs/research/probe-srm-plugin-metadata.md:61）；特性解码的两条路径都可行：`ICustomAttributeTypeProvider` 约 20 行，或手工读 blob 约 120 行（docs/research/probe-srm-plugin-metadata.md:50、:53）。
+- 只读解析 .NET 元数据：System.Reflection.Metadata 在 net6.0 上零 PackageReference、全程不调 `Assembly.Load`，读出 9/9 个样本 DLL 的 BepInPlugin / BepInDependency（docs/research/probe-srm-plugin-metadata.md:6、:24），与字节扫描交叉验证一致（docs/research/probe-srm-plugin-metadata.md:40）；IL2CPP 插件同样成功（docs/research/probe-srm-plugin-metadata.md:63）；特性解码的两条路径都可行：`ICustomAttributeTypeProvider` 约 20 行，或手工读 blob 约 120 行（docs/research/probe-srm-plugin-metadata.md:52、:55）。
 
 **未测**
 
-- BepInEx 5（BIPInPlugin 变体）的 DLL：样本全是 BepInEx 6（docs/research/probe-srm-plugin-metadata.md:65）；named arguments 解码路径未实触发（docs/research/probe-srm-plugin-metadata.md:66）。
-- 单文件发布与 AOT 下 MetadataReader 的可用性（docs/research/probe-srm-plugin-metadata.md:67）；自包含发布的实际体积、杀软误报、代码签名（docs/research/launcher-tech-selection-brief.md:99）；探针在 .NET 10 上重新编译（docs/research/probe-srm-plugin-metadata.md:69）：net6.0 决定下不需要，升级时才做（票 #12 决策评论）。
+- BepInEx 5（BIPInPlugin 变体）的 DLL：样本全是 BepInEx 6（docs/research/probe-srm-plugin-metadata.md:67）；named arguments 解码路径未实触发（docs/research/probe-srm-plugin-metadata.md:68）。
+- 单文件发布与 AOT 下 MetadataReader 的可用性（docs/research/probe-srm-plugin-metadata.md:69）；自包含发布的实际体积、杀软误报、代码签名（docs/research/launcher-tech-selection-brief.md:99）；探针在 .NET 10 上重新编译（docs/research/probe-srm-plugin-metadata.md:71）：net6.0 决定下不需要，升级时才做（票 #12 决策评论）。
 - 游戏透过链接读内容：插件经目录联接加载已测（票 #5），内容文件未测，留给 #10（docs/specs/mod-json-v1.md §5；docs/specs/launcher-requirements-v1.md §7）；文件符号链接本身：探针只测了目录符号链接（`mklink /D`，docs/research/probe-junction-behavior.md:18、:19、:27）。原型（#10）在提权环境建成了文件符号链接（任务包 → `CustomMissions\park-visit.json`），降权且未开开发者模式时建不成——这正是 §8 第 2 条要解决的问题。
-- 其余：FAT32/exFAT 卷上建联接、UNC/网络路径目标的报错原文、联接成环（docs/research/probe-junction-behavior.md:33-35）；非托管 PE / 损坏 DLL 的容错路径（docs/research/probe-srm-plugin-metadata.md:68）；WPF 的 FlaUI 可用性（docs/research/launcher-tech-selection-brief.md:101）。
+- 其余：FAT32/exFAT 卷上建联接、UNC/网络路径目标的报错原文、联接成环（docs/research/probe-junction-behavior.md:33-35）；非托管 PE / 损坏 DLL 的容错路径（docs/research/probe-srm-plugin-metadata.md:70）；WPF 的 FlaUI 可用性（docs/research/launcher-tech-selection-brief.md:101）。
+- JsonSchema.Net 6.0.3 经 Json.More.Net 把 System.Text.Json 抬到 8.0.0（传递依赖）：在 net6.0 上可运行、无漏洞公告，但「换目标框架后这个传递依赖要不要钉 / 降版本」未测（#3 负责人核实，2026-12-08；建设地图提醒见 docs/specs/crosscheck-v1.md §4.4）——升级 SDK 时重新评估。
 
 ## 7 重审触发条件
 
-- §3 的四条退出条件，满足任一条就重审本文。重审动作是换目标框架、重跑探针和 #10 的验收；若因「准备发给社区」触发，还要把发布方式改成自包含单文件。
+- §3 的四条退出条件，满足任一条就重审本文。重审动作是换目标框架、重跑探针和 #10 的验收，并重新评估 System.Text.Json 8.0.0 这个传递依赖（见 §6 未测）；若因「准备发给社区」触发，还要把发布方式改成自包含单文件。
 - §8 第 2 条（特权来源）若拍板改用硬链接：重审「文件符号链接」一行与 §6 的探针结论（硬链接不能跨卷，识别与删除方式也不同）。
 - #8 的前提被推翻（skill 改为与启动器共享校验代码）：复核本票的技术栈结论（票 #12 的结案条件）；#10 的实测推翻 §6 引用的探针结论（如 BepInEx 5 变体 DLL 读不出、游戏不接受链接读取）：至少重审「读 DLL 元数据」「目录联接」「文件符号链接」三行。
 

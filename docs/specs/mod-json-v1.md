@@ -77,14 +77,14 @@
 说明：
 
 - 翻译包在市面上都是插件形态（dll + 文本表 + 字体），所以走 `plugins`，不设内容格式。
-- 装前静态检查分两档（#3 定案 A5；已写进 §6 的错误 / 警告清单）：**错误** = 内容文件类型不在下方白名单里、bundle 文件头不是 `UnityFS`、`icon.png` 不是 PNG 或无法解码、内容 JSON 不可解析；**警告** = bundle 的版本或修订号与本机不符（本机 `2022.3.62f2`，另有 `2022.3.62f2c1` 的写法；版本应为 8，size 字段 = 文件大小）、`icon.png` 尺寸不是 256×256。`stageType` 跨包去重、同名文件 / 目录跨包去重不是单包校验，是启动器部署前的冲突检查（#16 规则 5、6）。
+- 装前静态检查分两档（#3 定案 A5；已写进 §6 的错误 / 警告清单）：**错误** = 内容文件类型不在下方白名单里、bundle 文件头签名不是 `UnityFS` 或头部 size 字段 ≠ 文件实际大小、`icon.png` 不是 PNG 或无法解码、内容 JSON 不可解析；**警告**（`W_BUNDLE_HEADER_MISMATCH`）= bundle 的格式版本 ≠ 8，或修订号不在已知列表（本机 `2022.3.62f2`，另有 `2022.3.62f2c1` 的写法）——bundle 头这样分两档是 #3 负责人定案 L13；`icon.png` 尺寸不是 256×256 也是警告。`stageType` 跨包去重、同名文件 / 目录跨包去重不是单包校验，是启动器部署前的冲突检查（#16 规则 5、6）。
 
 **文件类型白名单（v1）**——「内容文件类型不在 §4 清单 = 错误」里的那份清单。规范表与校验器必须一致：本表以校验器现行清单为准（`.agents/skills/sfm2-mod-kit/scripts/packutil.py` 里的 `FORMATS[].exts` 与 `PLUGIN_DIR_EXTS`），已确认（#3 负责人定案，2026-12-08）。在清单内即可，清单外 = 错误（§6 错误第 8 条）；任务 v2 的资源子目录、音频的具体格式都按本表算；要新增类型走对照表小版本更新（见下一条）。
 
 | 位置 | 允许的文件后缀 |
 | --- | --- |
 | 包根 | `mod.json`、`README.md`、`icon.png`；另允许 CREDITS / LICENSE 文本（`.md` / `.txt`） |
-| `plugins/` 下 | `.dll` 及随行文件：`.json`、`.bundle`、`.md`、`.txt`、`.ttf`、`.otf`、`.png`、`.jpg`、`.jpeg`、`.xml`、`.cfg`、`.config`、`.toml`、`.csv`、`.wav`、`.ogg`、`.mp3`。**`.bytes` 不在清单里**：来路不明的二进制，出现即错误（校验器已同步去掉并加用例：#19 阶段 1d，用例 `filetype-bytes-not-allowed`；同轮修正 `.toml` 缺点号的笔误，用例 `ok-plugin-toml`） |
+| `plugins/` 下 | `.dll` 及随行文件：`.json`、`.bundle`、`.md`、`.txt`、`.ttf`、`.otf`、`.png`、`.jpg`、`.jpeg`、`.xml`、`.cfg`、`.config`、`.toml`、`.csv`、`.wav`、`.ogg`、`.mp3`、`.pdb`（.NET 调试符号，不可执行；证据：examples/plugin-hello 的 Release 构建产物自带 Sfm2HelloMod.pdb；#3 负责人定案 L14）。**`.bytes` 不在清单里**：来路不明的二进制，出现即错误（校验器已同步去掉并加用例：#19 阶段 1d，用例 `filetype-bytes-not-allowed`；同轮修正 `.toml` 缺点号的笔误，用例 `ok-plugin-toml`） |
 | `custom-missions-v1` | `.json` |
 | `custom-missions-v2` | `.code`、`.json`、`.png`、`.jpg`、`.jpeg`、`.txt`、`.ttf`、`.otf`、`.wav`、`.ogg`、`.mp3`（资源子目录里的文件同样只认这些后缀） |
 | `sfmpoc-map` | `.json`、`.bundle`、`.png`、`.jpg`、`.jpeg` |
@@ -114,7 +114,7 @@
 
 谁校验什么（#3 定案 B7、B8；两份校验器 = skill 校验器（Python）与启动器（C#））：
 
-- **清单层**：JSON Schema（`schemas/mod-json/v1.schema.json`，两边共享同一份）＋ 本节的条款。Schema 之外约 42 条业务规则（路径存在性、GUID / 版本与 DLL 对应、依赖环、64KB、重复项……）两边各写一份，用例集（`schemas/mod-json/cases/`，103 条，条数以该目录 README.md 为准）共用。
+- **清单层**：JSON Schema（`schemas/mod-json/v1.schema.json`，两边共享同一份）＋ 本节的条款。Schema 之外约 42 条业务规则（路径存在性、GUID / 版本与 DLL 对应、依赖环、64KB、重复项……）两边各写一份，用例集（`schemas/mod-json/cases/`，107 条，条数以该目录 README.md 为准）共用。
 - **文件层**：路径、文件类型白名单（§4）、bundle 文件头、`icon.png`——两边都查。
 - **内容内部规则**（某种内容格式自己的字段规则，如任务 v1）：只由 skill 校验器查，启动器不查。以后能写成 JSON Schema 的整理到 `schemas/content/` 两边共用（v2 工作项）。
 - 启动器调 Schema 库之前先做三项预检：严格 UTF-8 解码、拒绝 BOM、拒绝重复键。两个引擎对同一份 Schema、101 个用例的纯 Schema 判定 98 条一致，3 条差异全在这三项上；补了预检两边才一致，「共享同一份 Schema」才成立（docs/research/probe-jsonschema-net.md）。
@@ -128,8 +128,8 @@
 4. `plugins` 与 `content` 都为空。
 5. `plugins[].path` 指不到 dll；从 dll 读出的 GUID / 版本与声明不符；`content[].path` 在包里不存在。
 6. 依赖成环；`depends` 指向不存在且未被管理的插件（行为见 #16 与 #6 补充决定：拒绝本次操作，启用集合不变；单包自身 depends 成环拒绝导入）。
-7. `depends` 未覆盖插件 DLL 中 `BepInDependency` 声明的全部硬依赖，或版本范围不含其最低版本——**以 DLL 为准**（#6 补充决定）；软依赖不强制。导入向导从 DLL 元数据生成 depends。
-8. 内容文件类型不在 §4 的白名单里；bundle 文件头不是 `UnityFS`；`icon.png` 不是 PNG 或无法解码；内容 JSON 不可解析（#3 定案 A5）。
+7. `depends` 未覆盖插件 DLL 中 `BepInDependency` 声明的全部硬依赖，或版本范围不含其最低版本——**以 DLL 为准**（#6 补充决定）；软依赖不强制，不写不算错，写了即按硬依赖处理；软依赖缺失不阻断、不标「无法生效」，只在启用时给一条「提示」（启用期语义见 docs/specs/launcher-requirements-v1.md M5，#3 定案 L18）。导入向导从 DLL 元数据生成 depends。
+8. 内容文件类型不在 §4 的白名单里；bundle 文件头签名不是 `UnityFS`，或头部 size 字段 ≠ 文件实际大小（#3 负责人定案 L13）；`icon.png` 不是 PNG 或无法解码；内容 JSON 不可解析（#3 定案 A5）。
 
 **警告**（可继续）：
 
@@ -137,7 +137,7 @@
 2. `name` 缺界面语言；`name` 任一条超过 64 字（建议值，硬上限 500）；`gameVersions` 不含本机版本（本机版本取不到时不比对）。
 3. 声明了内容格式但 `depends` 没有显式写宿主加载器（写不写都不会漏检，显式写只是建议；#3 定案 A6）。
 4. `plugins[].path` 指向的目录里有多个插件 DLL，或有未在 `plugins` 里声明的插件 DLL（任一 DLL 的 GUID / 版本与声明一致即通过；#3 定案 A7）。
-5. bundle 的版本或修订号与本机不符；`icon.png` 尺寸不是 256×256（#3 定案 A5）。
+5. bundle 的格式版本 ≠ 8，或修订号不在已知列表（`W_BUNDLE_HEADER_MISMATCH`）；`icon.png` 尺寸不是 256×256（#3 定案 A5；bundle 分档见 #3 负责人定案 L13）。
 
 「声明了内容格式但宿主加载器没启用」不是校验器的警告，是启动器的依赖检查：不部署、标「无法生效」（#16 规则 1、2）。
 
@@ -147,7 +147,7 @@
 
 - `depends`、`conflicts` 一律引用**插件的 BepInEx GUID**（`^[a-zA-Z0-9._-]+$`）。理由：没被启动器管理的插件也能凭 dll 认出来。
 - `version` 是范围：比较符写法（`>=1.7.1 <2.0.0`），支持 `^`、`~`、通配符，语义与 BepInEx 6 的 SemVer Range 相同；**裸版本 = 精确匹配**（BepInEx 6 的规则，v5 曾是 ≥）；省略 = 任意版本。
-- 全部是硬依赖。不设可选依赖——要捆绑就放进同一个包（例：自行车 + MoreActions）。
+- `depends` 里写的全部按硬依赖处理，不设可选依赖字段。插件 DLL 里声明为软依赖（`DependencyFlags.SoftDependency`）的不写进 `depends`——不写不算错，写了即按硬依赖处理；要捆绑就放进同一个包（#3 定案 L18）。例：SFM.Bicycle → MoreActions 在 DLL 里是**软依赖**（#3 负责人核实 2026-12-08，证据见 docs/research/probe-srm-plugin-metadata.md 表格下方的修订行），所以自行车包的 `depends` 不写 MoreActions。
 - 不设 loadBefore / loadAfter / priority：插件顺序由 BepInEx 按插件自己的 `[BepInDependency]` 决定；内容包没有顺序概念。
 - 声明了某种内容格式 = 自动硬依赖该格式的宿主加载器，不必再写进 `depends`；显式写进去只是建议（写法示例见 `examples/mission-pack/README.md`），没写时校验器出警告、不拦截（#3 定案 A6）。
 - `conflicts` 只认插件 GUID，内容包之间不能用它声明冲突。v1 不扩展（#3 定案 A8）：内容层的冲突靠落点重复、`stageType` 跨包去重、启动器内置规则表兜底（#16 规则 5、6、8）。
@@ -191,5 +191,6 @@
 | MoreActions 是否递归扫描、运行时实际根路径、Texture Replacer `Select/` 层级 | #10 进游戏日志 | §4 对应行 |
 | 内容包之间用 `conflicts` 声明冲突（现只认插件 GUID） | v1 不扩展（#3 定案 A8）；要不要按「内容格式 + name」声明，留给建设地图按实际样本评估 | §7、§4「冲突键」列；现由 #16 规则 5、6 与内置规则表兜底 |
 | 单文件内容条目的特权来源（文件符号链接需要管理员或开发者模式） | 用户拍板（#3 B1；见 docs/specs/launcher-requirements-v1.md §4.1） | §5「特权」一条；「不回退拷贝」不变 |
+| 跨包任务 id 重复（v2 工程） | 建设地图：v2 工程的身份与跨包规则没有实测样本。v1 不受影响——任务 v1 文件的身份就是落点文件名，已由落点重复规则覆盖（落点冲突 → 错误，docs/specs/launcher-requirements-v1.md §4.4、§7；原型输出关键字 `LANDING_DUP`，docs/adr/0001-launcher-stack.md §8 第 3 条） | §4 `custom-missions-v2` 行、§7 |
 
 - 示例 `examples/mission-pack/` 是结构示例，坐标是占位值；进游戏验证在 skill 原型（#19）做。

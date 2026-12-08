@@ -19,6 +19,8 @@
 | SFM_CustomStage.dll | SFM_CustomStage v1.0.1.0 | BepInEx.BepInPlugin@BepInEx.Core | local.sfm.customstage | SFM Custom Stage | 1.0.1 | – |
 | ManakaThaiLocalization.dll（泰文目录，已复制到探针目录） | ManakaThaiLocalization v0.0.0.0 | BepInEx.BepInPlugin@BepInEx.Core | com.secretflashermanaka.thailocalization | Secret Flasher Manaka Thai Localization | 1.0.0 | – |
 
+> 【修订 2026-12-08】上表 SFM.Bicycle.dll 一行与下文「证据」里的 `Flags=0` / `SoftDependency=False` 是解码错误：该 BepInDependency 特性的 blob = `01 00 | 15 "local.sfm.moreactions" | 02 00 00 00`，依赖 flags = 2 = SoftDependency（BepInEx.Core 6.0.0.0 反射核对：HardDependency = 1、SoftDependency = 2），即 Bicycle → MoreActions 是**软依赖**；原文保留不动，以本行为准（#3 负责人核实）。
+
 9/9 全部成功解码；本批样本均为 BepInEx 6 插件（特性走 BepInEx.Core 的 TypeRef，全名 BepInEx.BepInPlugin / BepInEx.BepInDependency）；BepInEx 5 的 BIPInPlugin 变体未测（但代码按「先列出全部特性全名、再按 simple name 匹配」处理，不依赖固定名）。
 
 ## 证据（命令 + 实际输出节选）

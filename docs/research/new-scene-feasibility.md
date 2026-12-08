@@ -196,14 +196,26 @@
 - `cmv2mapfix`：给 `MStage.dict` 注入自定义 stage 记录的补丁（§2）。
 - 附带证据：Ascension 整合包（v1.5.3）把 BepInEx、CMv2 2.3.3、Texture Replacer、cosplay loader、uncensor、Manaka Hub 等 17 插件捆绑为一个 MEGA 整包分发（https://f95zone.to/threads/secret-flasher-manaka-ascension-mod-most-comprehensive-custom-mod-collection-so-far.312261/post-21425002 ）——「整合包 bundling」是本社区另一条成熟分发模式。
 
+## 补充（2026-12-08 包实读）
+
+以下来自对本地解包的实际读盘（SfmPoC_v1.0.2 / office_final / campus / SubwayStation_1.0.1），方法与全部字段表见 docs/research/map-loader-packages.md。旧「待验证点」逐条回应：
+
+- **待验证点 1（additive 零补丁可用）**：仍未实测（本研究不运行 exe）；但 SfmPoC v1.0.2 与 SFM_CustomStage v1.0.1 两个在市加载器都在玩家环境用「AssetBundle.LoadFromFile + 场景加载」跑通（DLL 字符串均含 AssetBundleModule/LoadFromFile/SceneManager/LoadScene），可视为强先例，风险下调。
+- **待验证点 2（包内引用游戏脚本）**：**已证实**。izakaya scene.bundle 含 32 个游戏 MonoScript 引用（StageController、MissionAreaManager、PortalController、ChairSitController、Unity.AI.Navigation.NavMeshSurface 等，ExposureUnnoticed2.*）；任务 bundle 以 MonoBehaviour 数据 + 按名匹配实现。SfmPoC.dll 字符串含 RegisterTypeInIl2Cpp。
+- **待验证点 3（StageType 分配 / MStageRecord）**：**已答**。SfmPoC：stageType 须全库唯一、重复即禁用（带 mission.bundle 者优先）；接受枚举名或数字串（campus 用 "16"）；MStageRecord 镜像为 map.json 的约 25 个字段（npcNum/fearLevelPenalty/stageRpBonus100/…），字段表见新笔记 §3.1。SFM_CustomStage：数字 id 19 + templateStage="Residence" 复制原版记录再覆盖。Map Slots 动态分配仍见补充（登录态实读）§2。
+- **待验证点 6（SfmPoC 地图包格式）**：**已答**：包格式 = 目录 map.json + scene_text.json + UnityFS 2022.3.62f2(LZ4HC) scene.bundle + 可选 mission.bundle/thumb.png；场景与任务分两个 bundle。其文档（MAP_DEV_GUIDE 1584 行）质量高、可作知识库蓝本；但 SfmPoC.dll 本身无源码、无 license 字符串（仍无答案）。
+- **待验证点 7（快旅/任务菜单支持）**：部分佐证：SfmPoC.dll 补丁 MissionMenuPanelView/DroneMissionPanelView/RandomMissionManager 并有 MissionBundleMapId/_missionStageTypes；SFM_CustomStage 补丁 CvtStageTypeArray 且 stage.json 有 fastTravel/fastTravelImage 字段。MFastTravel.dict 内部仍未用 interop 复核。
+- **许可（旧补充 §1/§3 的悬置项）**：**部分已答**。SFM_CustomStage 把素材许可放在包内 CREDITS.txt（Sketchfab CC BY 4.0 + 自述游戏模型重建件归属游戏开发者），README.txt 带兼容性声明；两个加载器 DLL 内均无 license 文本，SfmPoC 无源码链接——加载器可再分发性仍无答案。
+- **光照/NavMesh 随包（旧补充 §5 的推断）**：**已细化**：izakaya 与 subway 的 scene.bundle 各含 1 个 NavMeshData（随包证实）；但两者 LightmapSettings 均为 None、包内无 lightmap 纹理——两图用实时光 + LightProbes，不依赖烘焙 lightmap。
+
 ## 仍未回答的问题
 
-- 已回答（部分）：SfmPoC 地图包的分发结构（plugins/SfmPoC/Maps/<folder> + DLL）与 StageType 分配/冲突治理见补充 §1–§2；但包内是 AssetBundle 场景还是 prefab、SfmPoC.dll 加载流程与源码许可，仍需下载 MEGA 包核实（见补充 §1）。
-- 「AssetBundle 场景 additive 加载」在 SecretFlasherManaka 1.1.3 + BepInEx 6.0.0-be.793 上是否零补丁可用：未实测（本研究不运行 exe）。
-- 同名场景冲突规则（包内场景与内置场景同名）：Unity 文档未述，未核实。
-- `MStageRecord` 全部字段名/类型、`RouteBuilder`/`ItemRandomPositionManager` 的接口：仅有 F95 作者的二手描述，未用 interop 程序集复核。
+- 已答：见补充（2026-12-08 包实读）——包内确认是 AssetBundle 整场景（非 prefab），map.json/scene.bundle 格式与加载器画像见 docs/research/map-loader-packages.md；SfmPoC.dll 无源码/许可一项仍无答案。
+- 「AssetBundle 场景 additive 加载」在 SecretFlasherManaka 1.1.3 + BepInEx 6.0.0-be.793 上是否零补丁可用：仍未实测；已答（间接）：见补充——两个在市加载器同路径跑通，强先例。
+- 同名场景冲突规则：仍无答案；已观察（见补充）：现有包全部避开内置场景名（PoCScene/OfficeMap/SFM_Subway），作者靠命名约定规避。
+- MStageRecord 全部字段名/类型：已答：见补充——map.json 字段表即其镜像（docs/research/map-loader-packages.md §3.1）；RouteBuilder/ItemRandomPositionManager 接口仍未用 interop 复核。
 - 2022.3 手册中 AssetBundle 版本兼容性的原文页（2022.3 的 `AssetBundles-Compatibility.html` / `AssetBundleFAQ.html` 均 404），本次引用的是 Unity 6 当前版手册的同一规则。
-- 光照贴图/NavMesh 是否随包：Izakaya 作者能在包内看到烘焙 NavMesh 面（见补充 §5），佐证随包；本游戏上的实际加载仍未实测。
+- 光照贴图/NavMesh 是否随包：已答：见补充——NavMeshData 确认随包（izakaya/subway 各 1）；lightmap 未使用（LightmapSettings=None，实时光+LightProbes）；本游戏上的实际加载仍未实测。
 
 ## 需要登录或人工处理的链接
 

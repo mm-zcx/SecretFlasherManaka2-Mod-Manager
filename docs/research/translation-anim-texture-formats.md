@@ -184,6 +184,31 @@ ModImages/
 5. **替代路线与坑**（AkaiKo post-19640403/19643450；kumarin post-19644270）：Texture Replacer 被 ILSpy 反编译发现**每 ~2s 轮询重载文件**、帧尖峰 ~50ms、闭源不可改，AkaiKo 改用 3DMigoto 性能优化 fork（XXMI，github.com/SpectrumQT/XXMI-Libs-Package）hook DX11 pixel shader 换纹理，还支持按单体 dump 与改 draw call 加透明效果；**坑：crc32 hash 随 GPU 不同**，dump 出的 PNG 在别的机器上 hash 不匹配不生效。首帖顶楼也将此列为 “Alternate Methods (Loading Textures)”。
 6. **编辑侧观察**：作者用网页版 Photopea 改图（post-19670075）；身体 UV 中乳头区与胸部区分离，跨区连续图案需手动对齐（post-19678311）；社区例图命名如 `Selestia_body22_08ec2805.png`、`door03_1_f3c28a86.png`（原版名+8 位 hash）。
 
+## 补充（2026-12-08 翻译包实读：泰语包 + 乌克兰语包）
+
+> 证据等级：【直接】= 文件/文档实读；【间接】= DLL 字节扫描字符串（类/方法名、日志串），逻辑未核实。
+
+### 泰语包（SecretFlasherManaka_ThaiMod_v1.1.3，作者 Doffin/DolphinKawaii）【直接+间接】
+
+1. **ThaiTranslation.txt 格式已答**：`key=value` 逐行文本（非 JSON、非行号索引）。全文 3666 行 = **1220 条 键=泰译** + 1220 条注释 + 1222 空行。每条译文上一行带 `# [UA: <乌克兰语原文>]` 注释——**泰语包直接从乌克兰语包派生**。键与俄语包同一键空间（`item_peeing_not_water` 等）。插件读法（间接）：`ReadAllLines` 逐行 split（`LoadTranslations`）；找不到外部文件时回退**内嵌资源** `SecretFlasherManaka.ThaiLocalization.ThaiTranslation.txt`（`GetManifestResourceStream`）。日志串还出现 `HubnyiUkrainian.txt`/`translation_th.txt` 兼容文件名。
+2. **字体加载已答**（间接）：三路 fallback——①插件目录 `ThaiFont.ttf` 经 `TMP_FontAsset.CreateFontAsset` 生成动态字体并 `LoadAndInjectFontGlyphs` 预烘焙泰文字形进图集；②失败则 `CreateDynamicFontFromOSFont` 加载 Windows 字体（硬编码 `C:\Windows\Fonts\LeelawUI.ttf`、`leelawad.ttf`、`tahoma.ttf`）；③注入 `TMP_Settings.fallbackFontAssets` 与游戏主字体 `fallbackFontAssetTable`（`SwapFontIfNeeded`/`FindMainGameFont`）。即泰语包=翻译 txt + ttf 双附件，与 §1「CJK 必须配字体」同构。
+3. **文本替换机制已答**（间接）：Harmony postfix 挂 `ExposureUnnoticed2.Scripts.Base.Localizer.Trans(String)`（`Localizer_Trans_Postfix`），另挂 TMP 渲染层：`TMP_Text.set_text` prefix、`TextMeshProUGUI/TextMeshPro OnEnable` postfix、UI 专用补丁（Handcuffs/BlackCensor/MessagePanel）。与俄语包同路数 + TMP 层兜底。
+4. **插件身份**（间接）：GUID `com.secretflashermanaka.thailocalization`，版本 **1.0.0**，BepInEx 6 IL2CPP BasePlugin，.NET 6。会 dump 全部文本键到 `ThaiLocalization-labels-dump.txt`（同俄语包 dump 功能）。无仓库/license 字符串。
+
+### 乌克兰语包（ManakaHubnyiUkrainian）【直接+间接】
+
+1. **文本替换机制**（间接）：与泰语包同一代码家族——postfix `Localizer.Trans(String)` + TMP 层补丁。GUID **`com.secretflashermanaka.uilocalization`**，版本 **1.0.0**，.NET Framework 4.6.2 目标（BepInEx IL2CPP）。
+2. **翻译数据存放已答**：**内嵌资源为主**（`HubnyiUkrainian.HubnyiUkrainian.txt` 经 `GetManifestResourceStream`），找不到时回退插件目录外部 txt。同为 `key=value` 逐行格式。
+3. **字体已答**：内嵌 `Ukrainian.notoserifjp-ukr.asset`——**现成 TMP_FontAsset**（资产文件，非 ttf 运行时转换）。两包两种方案：ttf 转换（泰）vs 预制 .asset（乌）。
+4. **ModImages 命名规则已答**【直接】：`<原贴图名>_<32位hex>.png`。包内两个文件名在磁盘上是**双重乱码**（日文 UTF-8 被 CP932 误读再编码；`らくがきselestia2_8371...png` 可逆向恢复，另一个含不间断空格恢复失败）——说明贴图替换按"文件名文本匹配原贴图名"，对文件名编码敏感；管理器应容忍此类损坏包。
+5. **Texture_Replacer_BE_il2cpp 版本已答**（间接）：GUID `com.kumarin.Texture_Replacer`（patch ID `com.kumarin.Texture_Replacer.patch`，属性 GUID `758807bf-eee2-4dda-9fcb-14770338f3c6`），版本 **1.0.8.2**，.NET 6 IL2CPP。机制：patch `Anima2D.SpriteMeshInstance.get_spriteTexture` + 场景加载钩子，扫描 `ModImages\*.png` 运行时替换，含 `ModImagesDump` 导出（命名规则由 dump 生成）。
+6. **README 要点**【直接】：需 BepInEx 6 be.752 IL2CPP；dll 放 `BepInEx/plugins/`；**游戏内语言必须选英语**（英文槽作基准，与"写满 5 槽"的俄语包策略不同）。
+
+### 对翻译包通用结论的修正
+
+- §1 草图"一个通用插件可服务任意多个 JSON"仍成立，但生态里实际流通的是 **`key=value` 逐行 txt**（泰/乌）而非 JSON（仅 skilldiez 俄语包用 JSON）。管理器解析器应同时支持两种格式，并识别"派生包"（泰语包内嵌乌克兰原文注释）。
+- 泰、乌两包复用同一 `com.secretflashermanaka.*` GUID 前缀与同一代码骨架——同作者/模板家族而非独立实现，评估兼容性时视为一个实现。
+
 ## 仍未回答的问题
 
 

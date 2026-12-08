@@ -123,6 +123,10 @@
 2. **中文社区（NGA tid 46246701，2026-02-23 前后）**：帖子只谈玩法体验与“玩家自制的任务”（楼中楼：“有玩家自制mod，不過只有固定的場景”），**未出现任何分类词表**；玩家口语把自制内容归为「任务/场景」，与启动器内容轴（剧情-任务、地图-场景）天然对应，无依赖/形态意识。
 3. **小结**：两个社区都没有正式分类体系；实际可机器化的轴仍是——依赖（BepInEx 前置、捆绑 MoreActions、CMv2 兼容声明）、安装形态（BepInEx 目录合并 / 单 DLL 入 plugins / PNG 入 ModImages）、内容（QoL / 道具 / 载具 / UI / 任务）。与第 3、4 节的多轴框架吻合。
 
+## 补充（2026-12-08 包实读）：整合包形态实例
+
+实读本机功能插件包（详见 docs/research/function-plugin-packages.md）：Collectibles v2.6.5——分发形态为「BepInEx 目录合并 + 根级 README」：plugins/Collectibles/ 下放 DLL、8 张地图的收藏品 json（位置/朝向/稀有度/拾取半径，合计 51 条）与 51 个 AssetBundle 模型；进度写 BepInEx/config/CollectiblesMenu/slot-N.json；GUID local.gpt.collectibles、版本 2.6.5 只在程序集里，无机器可读清单；扩展走外部 Creator Kit 与 CollectiblesApi。印证本文「目录合并安装、无依赖清单」的现实基线。另实读 SFM-Bicycle v1.1.0 整包：一个 zip 捆装两个插件目录（SFMBicycle + 前置 SFMMoreActions 1.7.1），依赖为「README 文字声明 + 运行期 GUID/接口调用」，用户配置走 BepInEx/config/local.sfm.bicycle.cfg，数据走 action.json/body-bones.json，双语 README 随包——详见 docs/research/function-plugin-packages.md。
+
 ## 仍未回答的问题
 
 

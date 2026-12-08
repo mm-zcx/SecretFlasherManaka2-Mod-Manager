@@ -107,6 +107,38 @@ BepInEx\plugins\
 5. **源码/许可证：仍无新证据**。第 1、48 页均无 GitHub/源码/许可证链接，仅 7z 附件（SFMCosplayLoaderMod_2.2.1.7z）与 Mega 示例包；\"疑似闭源\"结论维持。
 6. CosplayType 枚举清单、GLB 加载运行时库、2.2.1 修复机制、物理实现（FastSpringBone 还是自建）、存档字段：抓取页均未涉及，缺口保留。
 
+## 补充（2026-12-08 包实读）
+
+> 证据等级：【直接】= 文档/文件实读；【间接】= DLL 字节扫描字符串（方法名、日志格式串、错误消息），无源码，逻辑未核实。
+
+### 1. 插件身份【直接+间接】
+
+- BepInPlugin GUID：`com.TetoraFetora.SFMCosplayLoaderMod`，名称 "Secret Flasher Manaka Cosplay Loader Mod"，版本字符串 **2.2.1**（属性相邻字符串实读）。Harmony 实例 ID：`com.TetoraFetora.SFMCosplayLoaderMod.harmony`。目标框架 .NET 6。
+- DLL 内**无任何 http/仓库/license 字符串**——"疑似闭源、无公开仓库"维持（仍无直接声明）。
+
+### 2. GLB 运行时库 = 插件自建解析器【间接】
+
+- 旧缺口（"glTFast？自定义解析？"）**已答：自建**。DLL 含 `SFMCosplayLoaderMod.Parsers` 命名空间、`MinimalJson`、`GltfBank`、日志串 "First GLB chunk is not JSON" / "Second GLB chunk is not BIN" / "Unsupported GLB version" / "Missing or mismatched InverseBindMatrices"——插件按 glTF 2.0 binary 容器规范逐 chunk 自行解析。
+- **零第三方 glTF 库痕迹**：无 UnityGLTF / glTFast / Draco / KtxUnity / SiegeUP 字符串。依赖面仅 0Harmony + BepInEx + Assembly-CSharp。
+- 附带发现：插件内置 **GLB 导出器**（asset 字段 `"generator":"SFMCosplayLoaderMod-Exporter"`，[GLB Export] 系列，Skinned/Rigid 两条烘焙路径）——可作管理器"从游戏资产反推服装包"的工具入口。
+
+### 3. descriptor 字段名之争解决【间接】
+
+- 旧歧义（F95 帖样例 `cosplayName`/`categoryName` vs Google Doc `displayName`/`categoryType`）**已解决**：2.2.1 DLL 字符串里只存在 `displayName`、`categoryType`、`modelName`、`glb`、`materialRef`、`isHat`、`isStocking`、`price`、`releaseRank`、`dokidokiBonus`、`equipMotionType`、`offHipDynamicBone`、`shrinkTypes` 等，**完全没有** `cosplayName`/`categoryName` 字面量。结论：那是早期版本（≤1.x）旧字段名，2.2.1 不再支持；生成器只需实现 Doc 字段名。`Missing 'displayName' / 'categoryType' / 'glb' / 'modelName'` 四条错误串 = 当前必需字段清单。
+- `CosplayType` 枚举成员清单**仍无答案**：DLL 不嵌入枚举名表，只有 `ResolveCosplayType` + 日志 "Using default CosplayType=0"——运行时从游戏 Assembly-CSharp 反射解析（补丁目标 `ExposureUnnoticed2.Object3D.Player.Scripts.Costume.CosplayController`、`ExposureUnnoticed2.Object3D.Player.Scripts.PlayerCosplayManager` 为字符串实名）。完整清单需从游戏程序集提取，Google Doc 截图途径可弃。
+
+### 4. 2.2.1 存档修复机制已答【间接】
+
+- 旧缺口"修复机制未核实"**已答：加载时消毒（sanitize）**。DLL 含独立类 `CosplaySanitizer` 与 `PCM_SetupCostumeFromGameState_SanitizeOnly`，日志串 `[CosplaySanitizer] PlayerCosplayPartsDict is null/not a Dictionary<,>/Removed ...`、`GameStateData is null; skip.`。机制 = 在 `SetupCostumeFromGameState`（存档穿戴恢复路径）挂补丁，遍历 `GameStateData.PlayerCosplayPartsDict`，**移除指向不存在 RCosplay 的部件 id**——删 mod 后读档时把孤儿自定义部件从存档字典剔除，而非写存档兼容层。管理器含义：2.2.1+ 卸载相对安全，但孤儿 id 在下次加载才被清除；降级到 <2.2.1 仍会崩。
+
+### 5. 物理实现已答【间接】
+
+- 旧缺口"FastSpringBone 还是自建"**已答：游戏自带 DynamicBone**。DLL 含 `DynamicBoneBuilder`、`AttachDynamicBones`、`DynamicBoneColliderBase`、`DynamicBoneCancerInertController`，日志 `[DB] Installed DynamicBone on '`。**无** Cloth / ConfigurableJoint / Rigidbody / FastSpringBone 字符串（仅 GLB 蒙皮自带 JointNodeIndices/ReadJoints）。与 §3 互证：制作侧只需 GLB 辅助骨，物理由插件用游戏 DynamicBone 组件运行时挂接。
+
+### 6. Harmony 补丁目标【间接】
+
+- `PatchAll` + 补丁类（DLL 实名）：`InGameManager_Start_Patch`（InGameManager.Start postfix）、CosplayController 换装路径（`CosplayController_SetActiveParts_Patch` / SwapHook prefix / `SetupCostumeFromGameState`）、`CosplayPartInjector`（descriptor 注册为 `RCosplay`/`RCosplayParts` 记录）、`MeshReplacer`（SMR 替换）、`CosplaySanitizer`、`BoneMapping`（`CoreAliases`/`SideVariants`/`EnumerateAliases` = 部件骨→游戏骨别名映射）。
+
 ## 仍未回答的问题
 
 1. `CosplayType` 分类枚举完整清单（Google Doc 中为图片，未提取文字）——决定部件能注入哪些商店分类。

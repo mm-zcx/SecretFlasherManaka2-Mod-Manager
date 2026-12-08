@@ -4,7 +4,8 @@
 - 级别：`E_` 错误（阻断：不修到 0 错误不算生成完成）、`W_` 警告（需人看一眼，不阻断）、`N_` 备注（离线查不了，要进游戏验证或由用户确认；skill 输出 JSON 里的字段仍叫 needsInGame，启动器的输出标签是「[信息]」）。
 - 区域：`MANIFEST`（mod.json 文件与 §6 条款）、`SCHEMA`（JSON Schema，后接 jsonschema 的验证器名，如 `E_SCHEMA_PATTERN`）、`TAG`、`EMPTY`、`DEP`（依赖）、`PLUGIN`（plugins 条目）、`CONTENT`（content 条目）、`FILETYPE`（文件类型白名单）、`BUNDLE`（bundle 文件头）、`ICON`、`REDLINE`（红线机检）、`MISSION1`（任务 v1 内容）、`TOOL`（校验器自身/环境）、`LOG`（日志判读）。
 - 同一问题在不同级别出现时保持同名，只换前缀（如 `W_DEP_EXTERNAL` / `N_DEP_EXTERNAL`）。
-- 退出码：`validate_mod.py` 0 = ok，1 = 有错误，2 = 工具自身失败（参数错、mod.json 读不了、报告目录在包内、jsonschema 缺失、schema 读不到）。
+- 退出码：`validate_mod.py` 0 = ok，1 = 有错误，2 = 工具自身失败（见下一条；命令行用法错由 argparse 直接报错，没有码，也是 2）。
+- 规则：E_TOOL_ 前缀 = 工具自损 = 退出码 2。工具自损不是包的问题：不进校验结论（输出里只有这一条工具码），要修的是命令行或运行环境，不是包。
 
 **登记规则（#3 负责人定案 L15）**：skill 校验器（`validate_mod.py` / `mission_v1.py` / `judge_log.py`）会发出的每一个码都必须列在本表里，发出方写 `skill` 或 `两边`（码名、档位、触发条件、修法；一码一行，同族可以并在一格、用 `/` 分开，但同一格里的码发出方必须相同）；加新码先补这张表再改实现，删码同步删表。`scripts/test_cases.py` 每次运行都机检这三头：skill 脚本会发、表里没登记 → 红；表里登记为 skill 发、skill 脚本却不发 → 红；skill 脚本会发、却登记成只由启动器发 → 红。
 
@@ -51,7 +52,7 @@
 | E_DEP_CYCLE | 错误 | 两边 | 依赖成环（depends 指向自己的插件，或两个 DLL 互相含对方 GUID） | 去掉一边 |
 | E_PLUGIN_HARD_DEP_UNDECLARED | 错误 | 启动器 | DLL 元数据里的硬依赖（`BepInDependency` 的 `HardDependency = 1`，不写 flags 也是它）没写进 depends（以 DLL 为准；#6 补充决定、mod-json-v1 §6.7）。依赖目标是同包里的插件时不算 | 用启动器的 `dllinfo` 确认后，把这条依赖写进 depends（guid + version 范围），范围要盖得住 DLL 里写的最低版本。skill 校验器分不清硬 / 软，同一个问题离线只报 `W_PLUGIN_DLL_DEP_UNDECLARED` |
 | E_DEP_RANGE_EXCLUDES_DLL_MIN | 错误 | 启动器 | depends[].version 的范围不包含 DLL 里写明的最低版本（以 DLL 为准） | 放宽这条 depends 的 version 下限（不高于 `dllinfo` 显示的 minVersion），改完重新导入 |
-| W_DEP_CONFLICT_SELF | 警告 | 两边 | conflicts 指向自己的插件 | 删掉 |
+| W_DEP_CONFLICT_SELF | 警告 | 两边 | conflicts 里的 GUID 指向本包自己的插件，或指向本包 depends 里写过的 GUID（自相矛盾：既说冲突又说自带 / 依赖） | 删掉 |
 | W_DEP_EXTERNAL | 警告 | 两边 | depends 指向一个不在本包里的插件（需用户确认已装） | 确认宿主插件已装，或把插件打进本包 |
 | W_DEP_HOST_NOT_DECLARED | 警告 | 两边 | 声明了内容格式但 depends 没写该格式的宿主插件 | 建议显式写上，便于启动器检查 |
 | N_DEP_EXTERNAL | 备注 | skill | 外部依赖是否真的装了，离线查不到 | 用户确认 BepInEx/plugins 里有它 |
@@ -66,7 +67,7 @@
 | E_PLUGIN_VERSION_MISMATCH | 错误 | 两边 | 声明的版本与 DLL 实际的 BepInPlugin 版本不一致（§6.5）。核对方式同上一行：skill 在 DLL 字节里找声明的版本字符串；启动器读 BepInPlugin 元数据里的版本 | 用 dllinfo 看真实版本，以 DLL 为准改声明 |
 | E_PLUGIN_GUID_DUP | 错误 | 启动器 | 同一个插件 GUID 出现在多个 DLL 里，启动器无法判断该用哪个 | 只保留一个带该 GUID 的 DLL：删掉多余的 DLL，或换掉重复编译的那一份 |
 | W_PLUGIN_DIR_MULTIPLE_DLL | 警告 | 两边 | plugins[].path 是目录且里面有多个 DLL | 确认每个 DLL 都要在包里；否则改成单文件条目 |
-| W_PLUGIN_UNDECLARED_DLL | 警告 | 两边 | plugins/ 下有 DLL 没有对应的 plugins 条目 | 补条目或删文件 |
+| W_PLUGIN_UNDECLARED_DLL | 警告 | 两边 | plugins/ 下有 DLL 没有对应的 plugins 条目，或已声明的 DLL 里还有没声明的 BepInPlugin。第二种只有启动器查（它读 .NET 元数据）；skill 不读元数据，只查 DLL 文件是否被某个 plugins[].path 覆盖 | 补条目或删文件 |
 | W_PLUGIN_DLL_UNREADABLE | 警告 | 启动器 | plugins[] 声明过的 DLL 读不出 .NET 元数据（不是托管程序集，或文件损坏）；启动器没法以 DLL 为准核对 GUID、版本与依赖 | 换一份完好的 .NET DLL 重新打包；进游戏看 Chainloader 日志能否加载 |
 | N_PLUGIN_NATIVE_DLL | 备注 | 启动器 | 包里的 DLL 不是 .NET 程序集（原生库）：不参与插件 GUID 与依赖判断 | 不用修（给插件用的原生库属正常） |
 | N_PLUGIN_DLL_UNREADABLE | 备注 | 启动器 | plugins/ 下未声明的 DLL 读不出 .NET 元数据：按原生库处理，不参与判断 | 不用修；如果它其实是插件，补上 plugins 声明并换一份完好的文件 |
@@ -139,9 +140,11 @@
 ### TOOL / LOG —— 校验器与日志判读
 | 码 | 级别 | 发出方 | 含义 | 怎么修 |
 |---|---|---|---|---|
-| E_TOOL_PACK_DIR | 工具 | skill | 包目录不存在或不是目录 | 把参数指向一个存在的包目录 |
+| E_TOOL_PACK_DIR | 工具 | skill | 包目录不存在或不是目录。不是包的问题：不进校验结论，退出码 2（stdout 是 ok=false 加这一条工具码） | 把参数指向一个存在的包目录 |
 | E_TOOL_IO | 工具 | 两边 | 读 mod.json 时系统 I/O 失败（被别的进程独占、拒绝访问等）。不是包的问题：不进校验结论，退出码 2（skill 的 stdout 是 ok=false 加这一条工具码） | 关闭占用 mod.json 的程序、检查目录权限后重试 |
 | E_TOOL_ARGS | 工具 | 启动器 | 命令行用法错误（未知命令、参数缺失或格式不对）。skill 的 `validate_mod.py` 遇到用法错由 argparse 直接报错：没有码、退出码 2、stdout 不出 JSON | 按 `--help` 打印的用法改命令行 |
-| E_TOOL_SCHEMA / E_TOOL_ENV / E_TOOL_JSONSCHEMA | 工具 | skill | schema 文件读不到 / 环境变量值非法 / 没装 jsonschema（先跑 doctor.py） | schema：用 `--schema` 指向仓库的 schemas/mod-json/v1.schema.json；环境变量：改正 `SFM2_MOD_JSON_SCHEMA`；jsonschema：按 doctor.py 打印的命令在虚拟环境里安装 |
+| E_TOOL_SCHEMA | 工具 | 两边 | schema 文件找不到、读不出或不是合法的 schema。skill：`--schema` 指的文件不存在或用不了（读不出、自身不合法），或没给 `--schema`、没设环境变量时仓库 schemas/mod-json 与 skill 自带副本都不可用；启动器：`--schema` 指的文件不存在、找不到 schema、schema 读不出 | 用 `--schema` 指向仓库的 schemas/mod-json/v1.schema.json |
+| E_TOOL_ENV | 工具 | 两边 | 调用方给的外部输入不存在或无效。skill：环境变量 `SFM2_MOD_JSON_SCHEMA` 指的 schema 文件不存在、读不出或不是合法的 schema（给了值就必须能用，不退回仓库 schema）；启动器：`--game` 或环境变量给的游戏目录不存在 | skill：改正或取消 `SFM2_MOD_JSON_SCHEMA`；启动器：用 `--game` 指向一个已安装游戏的目录 |
+| E_TOOL_JSONSCHEMA | 工具 | skill | 运行校验器的 Python 里没有装 jsonschema | 按 scripts/doctor.py 打印的命令在虚拟环境里安装 jsonschema |
 | E_TOOL_REPORT_DIR / E_TOOL_REPORT_WRITE | 工具 | skill | 报告目录在包目录里面（不允许）/ 报告写不进去 | 用 `--report-dir` 指一个包目录之外的目录 / 检查报告目录的写权限 |
 | N_LOG_NO_EVIDENCE / N_LOG_INCOMPLETE / N_LOG_LINES_UNVERIFIED | 备注 | skill | 日志里没有该格式的特征行 / 日志没有 Chainloader 完成行（没跑到最后） / 结论依赖未实测的特征行 | 没有特征行：确认宿主插件已装并触发过内容，再重新收集日志；不完整：带上从游戏启动到退出的完整 LogOutput.log；依赖未实测的行：进游戏看一眼实际效果 |

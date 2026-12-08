@@ -11,8 +11,10 @@
      expect.notWarnings / expect.notNeedsInGame（可选）列出的码则一个都不许出现（「不发」方向，钉住修过的误报）。
   3. kind=invalid 的用例：ok=false，且 errors 的码集合恰等于 expect.errors（不多不少）。
   4. 打包进 skill 的 schema 副本与仓库 schemas/mod-json/v1.schema.json 一致（仓库存在时）。
-  5. 命令行方式跑 3 个代表用例，外加一条工具自损自测（--no-cli 都跳过）：用例退出码 0/1、stdout 是 JSON、报告写在包目录之外；
-     mod.json 被独占 / 不可读时 validate_mod.py 必须以 E_TOOL_IO、退出码 2 收场，且不带任何校验结论（阶段 1h，L7 / C1）。
+  5. 命令行方式跑 3 个代表用例，外加六条工具自损自测（--no-cli 都跳过）：用例退出码 0/1、stdout 是 JSON、报告写在包目录之外；
+     工具自损 = E_TOOL_ 前缀 = 退出码 2，输出里只有那一条工具码、不带任何校验结论：mod.json 读不了 → E_TOOL_IO（阶段 1h，L7 / C1），
+     包目录不存在 → E_TOOL_PACK_DIR，环境变量 SFM2_MOD_JSON_SCHEMA 指的 schema 文件不存在 → E_TOOL_ENV，
+     运行校验器的 Python 里没有 jsonschema → E_TOOL_JSONSCHEMA（后三条是阶段 1i）。
   6. 错误码登记表 references/error-codes.md（#3 定案 L15；阶段 1g 起是 skill 校验器与启动器共用的登记表）：
      skill 校验器会发出的每个码（validate_mod.py / mission_v1.py / judge_log.py 里的码字面量与动态前缀）都在表里，
      且发出方写的是 skill 或 两边；发出方写 skill / 两边 的码 skill 校验器都必须会发；发出方写「启动器」的码不比对
@@ -185,6 +187,90 @@ def make_unreadable(path: Path) -> Any:
     raise OSError("chmod 0 之后文件仍然读得了（root？）")
 
 
+def check_tool_failure(proc: subprocess.CompletedProcess, code: str, row: dict[str, Any]) -> None:
+    """工具自损的输出形状（阶段 1i：E_TOOL_ 前缀 = 工具自损 = 退出码 2）：退出码 2；stdout 是 ok=false 的 JSON，
+    errors 里只有这一条工具码、不带任何校验结论；不写报告；validator.version 与 SKILL_VERSION 一致。"""
+    if proc.returncode != 2:
+        row["problems"].append("退出码应为 2（工具自损），实际 " + str(proc.returncode))
+    try:
+        data = json.loads(proc.stdout)
+    except ValueError as exc:
+        row["problems"].append("stdout 不是 JSON：" + str(exc) + "；stdout=" + repr(proc.stdout[:200]))
+        return
+    if data.get("ok") is not False:
+        row["problems"].append("stdout JSON 的 ok 应为 false")
+    found = [(e.get("code"), e.get("severity")) for e in data.get("errors") or []]
+    if found != [(code, "error")]:
+        row["problems"].append("errors 应只有 " + code + " 一条工具错误，实际 " + repr(found))
+    for key in ("warnings", "needsInGame", "checksRun"):
+        if data.get(key) != []:
+            row["problems"].append("工具自损时 " + key + " 应为空，实际 " + repr(data.get(key)))
+    if "report" in data:
+        row["problems"].append("工具自损时不应写报告")
+    if (data.get("validator") or {}).get("version") != SKILL_VERSION:
+        row["problems"].append("工具自损输出的 validator.version 与 SKILL_VERSION 不一致")
+
+
+def tool_env() -> dict[str, str]:
+    """子进程的环境：统一 UTF-8；去掉 SFM2_MOD_JSON_SCHEMA，免得宿主环境里恰好设了它时自测互相干扰。"""
+    return {k: v for k, v in os.environ.items() if k != "SFM2_MOD_JSON_SCHEMA"} | {"PYTHONIOENCODING": "utf-8"}
+
+
+def run_tool_pack_dir() -> dict[str, Any]:
+    """命令行自测（工具自损，阶段 1i）：包目录不存在时，validate_mod.py 必须以 E_TOOL_PACK_DIR、退出码 2 收场，
+    且不带任何校验结论（阶段 1i 之前是校验错误、退出码 1）。"""
+    row: dict[str, Any] = {"id": "tool-pack-dir-missing", "exitCode": None, "problems": []}
+    with tempfile.TemporaryDirectory(prefix="sfm2-tool-packdir-") as tmp:
+        proc = subprocess.run([sys.executable, str(HERE / "validate_mod.py"), str(Path(tmp) / "no-such-pack"), "--no-report"],
+                              capture_output=True, text=True, encoding="utf-8", env=tool_env())
+    row["exitCode"] = proc.returncode
+    check_tool_failure(proc, "E_TOOL_PACK_DIR", row)
+    return row
+
+
+def run_tool_schema_input(cases_dir: Path, case: dict[str, Any], what: str) -> dict[str, Any]:
+    """自测：schema 的来源由调用方给错（阶段 1i）。这些是工具自损：退出码 2，stdout 是 ok=false 加一条工具码，不带校验结论。
+    what = "arg" → --schema 指的文件不存在，应发 E_TOOL_SCHEMA；
+    what = "env" → 环境变量 SFM2_MOD_JSON_SCHEMA 指的文件不存在；"env-invalid" → 它指的文件不是合法的 schema；都应发 E_TOOL_ENV。"""
+    row: dict[str, Any] = {"id": "tool-schema-" + what, "exitCode": None, "problems": []}
+    code = "E_TOOL_SCHEMA" if what == "arg" else "E_TOOL_ENV"
+    with tempfile.TemporaryDirectory(prefix="sfm2-tool-schema-") as tmp:
+        env = tool_env()
+        path = Path(tmp) / "schema.json"
+        if what == "env-invalid":
+            path.write_text('{"required": 5}\n', encoding="utf-8")
+        extra: list[str] = []
+        if what == "arg":
+            extra = ["--schema", str(Path(tmp) / "no-such-schema.json")]
+        else:
+            env["SFM2_MOD_JSON_SCHEMA"] = str(path)
+        proc = subprocess.run([sys.executable, str(HERE / "validate_mod.py"), str(cases_dir / case["dir"]), "--no-report", *extra],
+                              capture_output=True, text=True, encoding="utf-8", env=env)
+    row["exitCode"] = proc.returncode
+    check_tool_failure(proc, code, row)
+    return row
+
+
+def run_tool_jsonschema(cases_dir: Path, case: dict[str, Any]) -> dict[str, Any]:
+    """命令行自测（工具自损，阶段 1i）：运行校验器的 Python 里没有 jsonschema 时（这里用一个一 import 就抛 ImportError 的
+    假 jsonschema.py 挡在 PYTHONPATH 最前面），validate_mod.py 必须以 E_TOOL_JSONSCHEMA、退出码 2 收场，
+    且不带任何校验结论（阶段 1i 之前报成 E_TOOL_SCHEMA）。"""
+    row: dict[str, Any] = {"id": "tool-jsonschema-missing", "exitCode": None, "problems": []}
+    with tempfile.TemporaryDirectory(prefix="sfm2-tool-jsonschema-") as tmp:
+        root = Path(tmp)
+        shutil.copytree(cases_dir / case["dir"], root / "pack")
+        block = root / "block"
+        block.mkdir()
+        (block / "jsonschema.py").write_text("raise ImportError('self-test: jsonschema blocked')\n", encoding="utf-8")
+        env = tool_env()
+        env["PYTHONPATH"] = str(block) + os.pathsep + env.get("PYTHONPATH", "")
+        proc = subprocess.run([sys.executable, str(HERE / "validate_mod.py"), str(root / "pack"), "--no-report"],
+                              capture_output=True, text=True, encoding="utf-8", env=env)
+    row["exitCode"] = proc.returncode
+    check_tool_failure(proc, "E_TOOL_JSONSCHEMA", row)
+    return row
+
+
 def run_tool_io(cases_dir: Path, case: dict[str, Any]) -> dict[str, Any]:
     """命令行自测（工具自损，L7 / C1）：mod.json 被独占（Windows）或不可读（POSIX）时，validate_mod.py 必须按工具自损收场：
     stdout 是 ok=false 的 JSON，errors 里只有 E_TOOL_IO 这一条工具码、不带任何校验结论，退出码 2（不是 1）。
@@ -205,25 +291,7 @@ def run_tool_io(cases_dir: Path, case: dict[str, Any]) -> dict[str, Any]:
         finally:
             release()
         row["exitCode"] = proc.returncode
-        if proc.returncode != 2:
-            row["problems"].append("退出码应为 2（工具自损），实际 " + str(proc.returncode))
-        try:
-            data = json.loads(proc.stdout)
-        except ValueError as exc:
-            row["problems"].append("stdout 不是 JSON：" + str(exc) + "；stdout=" + repr(proc.stdout[:200]))
-            return row
-        if data.get("ok") is not False:
-            row["problems"].append("stdout JSON 的 ok 应为 false")
-        found = [(e.get("code"), e.get("severity")) for e in data.get("errors") or []]
-        if found != [("E_TOOL_IO", "error")]:
-            row["problems"].append("errors 应只有 E_TOOL_IO 一条工具错误，实际 " + repr(found))
-        for key in ("warnings", "needsInGame", "checksRun"):
-            if data.get(key) != []:
-                row["problems"].append("工具自损时 " + key + " 应为空，实际 " + repr(data.get(key)))
-        if "report" in data:
-            row["problems"].append("工具自损时不应写报告")
-        if (data.get("validator") or {}).get("version") != SKILL_VERSION:
-            row["problems"].append("工具自损输出的 validator.version 与 SKILL_VERSION 不一致")
+        check_tool_failure(proc, "E_TOOL_IO", row)
     return row
 
 
@@ -405,6 +473,10 @@ def main() -> int:
         else:
             cli_rows.append(tool_io)
             failures += 1 if tool_io["problems"] else 0
+        # 阶段 1i：E_TOOL_ 前缀 = 工具自损 = 退出码 2，再钉三条（包目录不存在、环境变量指的 schema 不存在、没有 jsonschema）
+        for extra in (run_tool_pack_dir(), run_tool_schema_input(cases_dir, cases[0], "arg"), run_tool_schema_input(cases_dir, cases[0], "env"), run_tool_schema_input(cases_dir, cases[0], "env-invalid"), run_tool_jsonschema(cases_dir, cases[0])):
+            cli_rows.append(extra)
+            failures += 1 if extra["problems"] else 0
 
     summary = {
         "ok": failures == 0,

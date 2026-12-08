@@ -62,7 +62,7 @@ description: "为《Secret Flasher Manaka 2》生成和校验 mod 包：把自�
 <py> "<skill 目录>/scripts/validate_mod.py" "<包目录>" --report-dir "<输出目录>/reports"
 ```
 
-- stdout 一份 JSON：`ok` / `errors[code,severity,path,message]` / `warnings[]` / `needsInGame[]` / `checksRun[]`；退出码 0 = 无错误，1 = 有错误，2 = 工具本身失败（参数、jsonschema、报告目录在包内）。报告文件写在 `reports/`（包目录之外），同名 `.json` + `.md`。
+- stdout 一份 JSON：`ok` / `errors[code,severity,path,message]` / `warnings[]` / `needsInGame[]` / `checksRun[]`；退出码 0 = 无错误，1 = 有错误，2 = 工具本身失败（`E_TOOL_*` 码：包目录不存在、mod.json 读不了、schema 读不到或没有 jsonschema、报告目录在包内；E_TOOL_ 前缀 = 退出码 2，不算包的错误）。退出码 2 时按那一条码的 message 改命令或环境后重跑，不要改包。报告文件写在 `reports/`（包目录之外），同名 `.json` + `.md`。
 - 修正回路：按 `errors[].code` 查 `references/error-codes.md` → 改包 → 重跑。一次只改一类错误；同一错误码连续 3 轮没变化就停下对照事实卡，不要为了通过校验而放宽或绕开规则（比如改 `format`、删字段、把文件挪出扫描范围）。
 - `warnings` 逐条处理：能改的改，改不动的写进 README"已知问题"。红线相关的警告（`W_REDLINE_*`）必须处理，不能只记下。占位坐标 `W_COORD_PLACEHOLDER` 只有拿到用户用 F9 读的真实坐标才能消掉：拿不到就保留，写进 README"已知问题"，不要随手填一个非零数字。
 - `needsInGame` 原样进报告，这是第 5 步的清单（占位坐标 `N_COORD_UNTESTED`、布尔形式 Detection `N_MISSION1_NUMERIC_BOOL` 等都会出现在这里）。

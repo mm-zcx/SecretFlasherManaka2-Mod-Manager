@@ -6,7 +6,9 @@
                                         [--schema <v1.schema.json>] [--game-version 1.1.3]
 
 stdout 输出一份 JSON：{ok, errors[], warnings[], needsInGame[], checksRun[], validator{}}；
-退出码：0 = 0 错误；1 = 有错误；2 = 工具自身失败（参数错、mod.json 读不了 E_TOOL_IO、报告目录在包内、jsonschema 缺失等）。
+退出码：0 = 0 错误；1 = 有错误；2 = 工具自身失败，stdout 里只有一条 E_TOOL_ 码（E_TOOL_ 前缀 = 工具自损 = 退出码 2：
+包目录不存在、mod.json 读不了、--schema 或环境变量 SFM2_MOD_JSON_SCHEMA 指的 schema 用不了（不存在、读不出、自身不合法）、jsonschema 缺失、schema 读不到、报告目录在包内或写不了；
+命令行用法错由 argparse 直接报错，没有码）。
 报告写到包目录之外的 reports/（默认 <包目录>/../reports/），不改动包目录。
 错误码：E_错误 / W_警告 / N_需进游戏或用户确认，后接 区域.名称，全部登记在 references/error-codes.md。
 """
@@ -57,11 +59,36 @@ LANG_RE = re.compile(r"^([A-Za-z]{2,3})(?:-([A-Za-z]{4}))?(?:-([A-Za-z]{2}|\d{3}
 
 
 class ToolError(Exception):
-    """工具自身失败（退出码 2）。"""
+    """工具自身失败：不是包的问题，退出码 2（E_TOOL_ 前缀 = 工具自损 = 退出码 2）。code 是它在 stdout 里对应的工具码。"""
+
+    code = "E_TOOL_SCHEMA"
 
 
-class ToolIoError(Exception):
-    """mod.json 自身读不了（被别的进程独占、拒绝访问等）：工具自损，退出码 2，不是包的问题（L7 / C1）。"""
+class ToolIoError(ToolError):
+    """mod.json 自身读不了（被别的进程独占、拒绝访问等）：不是包的问题（L7 / C1）。"""
+
+    code = "E_TOOL_IO"
+
+
+class ToolPackDirError(ToolError):
+    """包目录不存在或不是目录：命令行给错了路径，不是包的问题。"""
+
+    code = "E_TOOL_PACK_DIR"
+
+
+class ToolEnvError(ToolError):
+    """调用方给的外部输入不存在或无效：环境变量 SFM2_MOD_JSON_SCHEMA 指的 schema 文件不存在或读不出。不是包的问题。"""
+
+    code = "E_TOOL_ENV"
+
+
+class ToolJsonschemaError(ToolError):
+    """运行校验器的 Python 里没有 jsonschema：先跑 scripts/doctor.py。"""
+
+    code = "E_TOOL_JSONSCHEMA"
+
+
+ENV_SOURCE = "env:SFM2_MOD_JSON_SCHEMA"  # load_schema() 里候选来源的标签
 
 
 # ---------------------------------------------------------------------------
@@ -151,19 +178,46 @@ def canonical_lang(code: str) -> str:
     return out
 
 
+def schema_self_problems(schema: Any) -> list[str]:
+    """schema 自身是否合法（Draft 2020-12 的 check_schema）。不合法的 schema 到 iter_errors 才会炸出 traceback，
+    提前拦下算工具自损。没有 jsonschema 时这里不报，由调用处报 E_TOOL_JSONSCHEMA。"""
+    try:
+        import jsonschema
+    except ImportError:
+        return []
+    try:
+        jsonschema.Draft202012Validator.check_schema(schema)
+    except jsonschema.exceptions.SchemaError as exc:
+        return ["schema 自身不合法：" + str(exc.message).split("\n")[0]]
+    return []
+
+
+def _given_schema_error(source: str, message: str) -> ToolError:
+    """调用方给的 schema 来源出错：--schema 给错算 E_TOOL_SCHEMA，环境变量给错算 E_TOOL_ENV（与启动器同码）。"""
+    return ToolEnvError(message) if source == ENV_SOURCE else ToolError(message)
+
+
 def load_schema(explicit: str | None) -> tuple[dict[str, Any], dict[str, str]]:
     candidates: list[tuple[str, str]] = []
     if explicit:
         candidates.append((explicit, "--schema"))
     env = os.environ.get("SFM2_MOD_JSON_SCHEMA")
     if env:
-        candidates.append((env, "env:SFM2_MOD_JSON_SCHEMA"))
+        candidates.append((env, ENV_SOURCE))
     candidates.append((os.path.normpath(os.path.join(skill_dir(), "..", "..", "..", "schemas", "mod-json", "v1.schema.json")), "repo"))
     candidates.append((os.path.join(skill_dir(), "scripts", "schema", "mod-json-v1.schema.json"), "bundled"))
     for path, source in candidates:
+        given = source in ("--schema", ENV_SOURCE)  # 调用方给的外部输入：给了就必须能用，不悄悄退回仓库 schema 或自带副本
+        label = "--schema" if source == "--schema" else "环境变量 SFM2_MOD_JSON_SCHEMA"
+        if given and not os.path.isfile(path):
+            raise _given_schema_error(source, f"{label} 指的 schema 文件不存在或不是文件：{path}")
         if os.path.isfile(path):
             schema, problems = read_json_strict(path)
+            if not problems and isinstance(schema, dict):
+                problems = schema_self_problems(schema)
             if problems or not isinstance(schema, dict):
+                if given:
+                    raise _given_schema_error(source, f"{label} 指的 schema 文件用不了：{path}（{problems or '根不是对象'}）")
                 raise ToolError(f"schema 文件无法读取：{path}（{problems}）")
             return schema, {"path": os.path.abspath(path), "source": source}
     raise ToolError("找不到 mod-json v1.schema.json（--schema / 环境变量 SFM2_MOD_JSON_SCHEMA / 仓库 schemas/mod-json / skill 自带副本都没有）")
@@ -197,8 +251,8 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
             needs.append({"code": code, "path": path, "message": message})
 
     if not os.path.isdir(pack_dir):
-        errors.append(err("E_TOOL_PACK_DIR", pack_dir, "包目录不存在或不是目录"))
-        return _finish(result, None)
+        # 工具自损（E_TOOL_ 前缀 = 工具自损 = 退出码 2）：命令行给错了路径，不是包的问题，不进校验 errors，由 main 转成 E_TOOL_PACK_DIR
+        raise ToolPackDirError("包目录不存在或不是目录：" + str(pack_dir))
 
     # ---- 1. mod.json 字节层 ----
     checks.append("manifest.file")
@@ -222,7 +276,7 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
     try:
         import jsonschema
     except ImportError as exc:
-        raise ToolError("缺少 jsonschema：pip install jsonschema（见 scripts/doctor.py）") from exc
+        raise ToolJsonschemaError("缺少 jsonschema：pip install jsonschema（见 scripts/doctor.py）") from exc
     schema, schema_info = load_schema(schema_path)
     result["validator"]["schema"] = schema_info["path"]
     result["validator"]["schemaSource"] = schema_info["source"]
@@ -695,11 +749,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         result = validate_pack(args.pack_dir, args.schema, args.game_version)
-    except ToolIoError as exc:
-        return fail("E_TOOL_IO", str(exc))
-    except ToolError as exc:  # 两个字面量写死：不再有 E_TOOL_ 动态前缀，E_TOOL_ARGS（启动器发）才不会被第 6 项当成 skill 会发
-        return fail("E_TOOL_SCHEMA" if "schema" in str(exc) else "E_TOOL_ENV", str(exc))
-    except ImportError as exc:
+    except ToolError as exc:  # 每个工具自损异常自带 code（E_TOOL_ 前缀 = 工具自损 = 退出码 2）；码名都是字面量，不在这里拼
+        return fail(exc.code, str(exc))
+    except ImportError as exc:  # 兜底：别处冒出来、没来得及包成 ToolError 的 ImportError 也算工具自损
         return fail("E_TOOL_JSONSCHEMA", str(exc))
     if not args.no_report:
         pack_real = os.path.realpath(result["pack"])

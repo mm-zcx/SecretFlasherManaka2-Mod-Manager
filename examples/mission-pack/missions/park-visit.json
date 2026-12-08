@@ -1,0 +1,24 @@
+{
+  "title": "A Walk in the Park",
+  "listmission": true,
+  "addtitleinlist": true,
+  "zones": [
+    {
+      "id": "park",
+      "areas": [
+        { "type": "sphere", "stage": "Park", "x": 0, "y": 0, "z": 0, "r": 300 }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "zone": "park",
+      "condition": {
+        "condition": "HeartRate>=1",
+        "duration": 10,
+        "description": "Stay anywhere in the park for 10 seconds.",
+        "reset": true
+      }
+    }
+  ]
+}

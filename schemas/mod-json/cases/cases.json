@@ -11,7 +11,14 @@
       "covers": "合法边界：只带 content（最小任务包）",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     },
     {
@@ -22,7 +29,11 @@
       "covers": "合法边界：depends 显式写宿主插件",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     },
     {
@@ -33,7 +44,13 @@
       "covers": "合法边界：只带 plugins（单 DLL）",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
+        ]
       }
     },
     {
@@ -44,7 +61,13 @@
       "covers": "合法边界：plugins 条目指向目录",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
+        ]
       }
     },
     {
@@ -55,7 +78,14 @@
       "covers": "合法边界：name 恰好 64 字符",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     },
     {
@@ -66,7 +96,11 @@
       "covers": "合法边界：more-actions 纯配置（path 在 plugins/…/Actions/ 下）",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     },
     {
@@ -77,7 +111,15 @@
       "covers": "合法边界：texture-replacer 目录",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_NOT_CHECKED",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     },
     {
@@ -91,6 +133,11 @@
         "errors": [],
         "warnings": [
           "W_CONTENT_HOST_GUID_UNKNOWN"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_NOT_CHECKED",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -102,7 +149,14 @@
       "covers": "合法边界：sfmpoc-map（map.json id == name）",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     },
     {
@@ -113,7 +167,12 @@
       "covers": "合法边界：custom-missions-v2 目录（本原型不检查内容）",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_NOT_CHECKED",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     },
     {
@@ -124,7 +183,16 @@
       "covers": "合法边界：plugins 与 content 同时非空",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
+          "N_PLUGIN_DEPS_UNREAD"
+        ]
       }
     },
     {
@@ -137,7 +205,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_NAME_LANG_MISSING"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -151,7 +224,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_LANG_CASE"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -165,7 +243,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_GAMEVERSIONS_LACKS_LOCAL"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -179,7 +262,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_REDLINE_SAVERISK_FALSE"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -193,7 +281,13 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_REDLINE_EXPLICIT_SUSPECT"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -208,7 +302,13 @@
         "errors": [],
         "warnings": [
           "W_CONTENT_NAME_DIFFERS",
+          "W_DEP_HOST_NOT_DECLARED",
           "W_MISSION_V1_V2_BOTH"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_NOT_CHECKED",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -222,7 +322,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_PACK_UNREFERENCED_FILE"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -236,7 +341,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_FILETYPE_SYSTEM_JUNK"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -250,7 +360,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_MANIFEST_UNKNOWN_FIELD"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -264,7 +379,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_ICON_SIZE"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -278,7 +398,11 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_PLUGIN_DIR_MULTIPLE_DLL"
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
         ]
       }
     },
@@ -292,7 +416,11 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
           "W_PLUGIN_UNDECLARED_DLL"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
         ]
       }
     },
@@ -306,7 +434,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_CONTENT_NAME_DIFFERS"
+          "W_CONTENT_NAME_DIFFERS",
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -320,7 +453,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -334,7 +472,13 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_MISSION1_TRAVEL_ON_FIRST"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -348,7 +492,13 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_MISSION1_SCRIPT_PARAM_UNKNOWN"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -362,7 +512,13 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_MISSION1_TRAVEL_IGNORED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -376,7 +532,13 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_MISSION1_SELECTOR_EXTRA"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -390,7 +552,13 @@
         "ok": true,
         "errors": [],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_MISSION1_UNKNOWN_FIELD"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -456,6 +624,13 @@
         "ok": false,
         "errors": [
           "E_MANIFEST_DUP_KEY"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -469,6 +644,13 @@
         "ok": false,
         "errors": [
           "E_SCHEMA_REQUIRED"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -498,6 +680,13 @@
         "ok": false,
         "errors": [
           "E_SCHEMA_ENUM"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -511,6 +700,13 @@
         "ok": false,
         "errors": [
           "E_SCHEMA_PATTERN"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -524,6 +720,13 @@
         "ok": false,
         "errors": [
           "E_SCHEMA_PATTERN"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -539,7 +742,12 @@
           "E_SCHEMA_PATTERN"
         ],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_GAMEVERSIONS_LACKS_LOCAL"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -553,6 +761,13 @@
         "ok": false,
         "errors": [
           "E_SCHEMA_PATTERN"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -600,6 +815,13 @@
         "ok": false,
         "errors": [
           "E_TAG_PRIMARY_NOT_IN_TAGS"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -613,6 +835,13 @@
         "ok": false,
         "errors": [
           "E_MANIFEST_DUPLICATE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -626,6 +855,13 @@
         "ok": false,
         "errors": [
           "E_MANIFEST_DUPLICATE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -639,6 +875,13 @@
         "ok": false,
         "errors": [
           "E_MANIFEST_DUPLICATE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -654,7 +897,13 @@
           "E_MANIFEST_DUPLICATE"
         ],
         "warnings": [
-          "W_DEP_EXTERNAL"
+          "W_DEP_EXTERNAL",
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
+          "N_DEP_EXTERNAL"
         ]
       }
     },
@@ -720,6 +969,12 @@
         "ok": false,
         "errors": [
           "E_PLUGIN_GUID_MISMATCH"
+        ],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
         ]
       }
     },
@@ -733,6 +988,12 @@
         "ok": false,
         "errors": [
           "E_PLUGIN_VERSION_MISMATCH"
+        ],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
         ]
       }
     },
@@ -759,6 +1020,12 @@
         "ok": false,
         "errors": [
           "E_DEP_CYCLE"
+        ],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
         ]
       }
     },
@@ -774,7 +1041,13 @@
           "E_DEP_VERSION_RANGE_INVALID"
         ],
         "warnings": [
-          "W_DEP_EXTERNAL"
+          "W_DEP_EXTERNAL",
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
+          "N_DEP_EXTERNAL"
         ]
       }
     },
@@ -788,6 +1061,13 @@
         "ok": false,
         "errors": [
           "E_SCHEMA_PATTERN"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -801,6 +1081,13 @@
         "ok": false,
         "errors": [
           "E_SCHEMA_CONST"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -814,6 +1101,13 @@
         "ok": false,
         "errors": [
           "E_REDLINE_EXPLICIT_MISSING"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -827,6 +1121,13 @@
         "ok": false,
         "errors": [
           "E_REDLINE_SAVERISK_MISSING"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -840,6 +1141,13 @@
         "ok": false,
         "errors": [
           "E_FILETYPE_NOT_ALLOWED"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -853,6 +1161,12 @@
         "ok": false,
         "errors": [
           "E_FILETYPE_NOT_ALLOWED"
+        ],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
         ]
       }
     },
@@ -866,6 +1180,13 @@
         "ok": false,
         "errors": [
           "E_ICON_INVALID"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -879,6 +1200,13 @@
         "ok": false,
         "errors": [
           "E_MANIFEST_NAME_LENGTH"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -892,6 +1220,14 @@
         "ok": false,
         "errors": [
           "E_BUNDLE_HEADER"
+        ],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE",
+          "W_REDLINE_NO_README"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -905,6 +1241,14 @@
         "ok": false,
         "errors": [
           "E_CONTENT_NAME_MISMATCH"
+        ],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE",
+          "W_REDLINE_NO_README"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -918,6 +1262,14 @@
         "ok": false,
         "errors": [
           "E_CONTENT_FILE_MISSING"
+        ],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE",
+          "W_REDLINE_NO_README"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -933,7 +1285,12 @@
           "E_CONTENT_CONFLICT_KEY"
         ],
         "warnings": [
-          "W_CONTENT_NAME_DIFFERS"
+          "W_CONTENT_NAME_DIFFERS",
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -949,7 +1306,12 @@
           "E_SCHEMA_PATTERN"
         ],
         "warnings": [
-          "W_CONTENT_NAME_DIFFERS"
+          "W_CONTENT_NAME_DIFFERS",
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -976,6 +1338,13 @@
         "ok": false,
         "errors": [
           "E_MISSION1_JSON"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -989,6 +1358,13 @@
         "ok": false,
         "errors": [
           "E_MISSION1_ROOT"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1002,6 +1378,13 @@
         "ok": false,
         "errors": [
           "E_MISSION1_FIELD"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1016,6 +1399,13 @@
         "errors": [
           "E_MISSION1_ZONES_EMPTY",
           "E_MISSION1_ZONE_REF"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1029,6 +1419,13 @@
         "ok": false,
         "errors": [
           "E_MISSION1_STAGE_UNKNOWN"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1042,6 +1439,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_ZONE_REF"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1055,6 +1460,13 @@
         "ok": false,
         "errors": [
           "E_MISSION1_AREA_TYPE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1068,6 +1480,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_EXPR_SYNTAX"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1081,6 +1501,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_EXPR_UNKNOWN_STATE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1096,7 +1524,13 @@
           "E_MISSION1_EXPR_NOT_COMPARABLE"
         ],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_REDLINE_EXPLICIT_SUSPECT"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1112,7 +1546,13 @@
           "E_MISSION1_EXPR_EXPOSED_TYPE"
         ],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION",
           "W_REDLINE_EXPLICIT_SUSPECT"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1126,6 +1566,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_EXPR_SUBCOND_UNKNOWN"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1139,6 +1587,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_SCRIPT_TYPE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1152,6 +1608,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_SCRIPT_PARAM"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1165,6 +1629,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_SCRIPT_CONTEXT"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1178,6 +1650,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_RP_EXCLUSIVE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1191,6 +1671,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_TRAVEL_RPPERSEC"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1204,6 +1692,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_CP_REF"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1217,6 +1713,14 @@
         "ok": false,
         "errors": [
           "E_MISSION1_SELECTOR_TYPE"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_MISSION1_NO_DESCRIPTION"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1230,6 +1734,13 @@
         "ok": false,
         "errors": [
           "E_MISSION1_DUP_ID"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1245,7 +1756,12 @@
           "E_MISSION1_SUBCOND_ID"
         ],
         "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
           "W_REDLINE_EXPLICIT_SUSPECT"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1259,6 +1775,13 @@
         "ok": false,
         "errors": [
           "E_MISSION1_CHECKPOINTS_EMPTY"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },
@@ -1272,9 +1795,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_COORD_PLACEHOLDER"
+          "W_COORD_PLACEHOLDER",
+          "W_DEP_HOST_NOT_DECLARED"
         ],
         "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
           "N_COORD_UNTESTED"
         ]
       }
@@ -1289,9 +1815,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_COORD_PLACEHOLDER"
+          "W_COORD_PLACEHOLDER",
+          "W_DEP_HOST_NOT_DECLARED"
         ],
         "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
           "N_COORD_UNTESTED"
         ]
       }
@@ -1306,9 +1835,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_COORD_PLACEHOLDER"
+          "W_COORD_PLACEHOLDER",
+          "W_DEP_HOST_NOT_DECLARED"
         ],
         "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
           "N_COORD_UNTESTED"
         ]
       }
@@ -1323,9 +1855,12 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_COORD_PLACEHOLDER"
+          "W_COORD_PLACEHOLDER",
+          "W_DEP_HOST_NOT_DECLARED"
         ],
         "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
           "N_COORD_UNTESTED"
         ]
       }
@@ -1339,7 +1874,12 @@
       "expect": {
         "ok": true,
         "errors": [],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
         "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
           "N_MISSION1_NUMERIC_BOOL"
         ]
       }
@@ -1353,7 +1893,12 @@
       "expect": {
         "ok": true,
         "errors": [],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
         "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST",
           "N_MISSION1_NUMERIC_BOOL"
         ]
       }
@@ -1366,7 +1911,14 @@
       "covers": "阶段 2：数值状态的比较写法是干净的正例",
       "expect": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
       }
     }
   ]

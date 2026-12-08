@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 命令行入口（薄）：只做参数解析、调用核心类库、打印结果。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>sfm2-launcher</AssemblyName>
+    <RootNamespace>Sfm2.Launcher.Cli</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RollForward>LatestMinor</RollForward>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sfm2.Launcher.Core\Sfm2.Launcher.Core.csproj" />
+  </ItemGroup>
+
+</Project>

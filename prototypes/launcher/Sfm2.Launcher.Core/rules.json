@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "note": "内置规则表（#16 决策「规则表放哪」）：通用规则 + 已知冲突对（附来源）。改规则不用改代码。匹配键：guid = 插件 GUID；dll = DLL 文件名（不区分大小写）。",
+  "loaderMutexPairs": [
+    {
+      "a": { "guid": "com.sfm.poc", "label": "SfmPoC" },
+      "b": { "guid": "local.sfm.customstage", "label": "SFM_CustomStage" },
+      "reason": "两个地图加载器同装时快旅（快速旅行）行为异常，布局互不兼容，只能二选一。",
+      "source": "docs/research/new-scene-feasibility.md:186；issue #16 规则 4"
+    },
+    {
+      "a": { "guid": "SFM_custom_mission", "label": "Custom Missions 1.x" },
+      "b": { "guid": "SFM_custom_mission_v2", "label": "Custom Missions v2" },
+      "reason": "两代任务加载器同装会互相干扰，只能二选一。",
+      "source": "issue #16 规则 4"
+    }
+  ],
+  "knownConflictPairs": [
+    {
+      "a": { "dll": "sakurabashimetro.dll", "label": "Sakurabashi Metro" },
+      "b": { "dll": "Ascension.dll", "label": "Ascension 整合包" },
+      "reason": "Sakurabashi 与 Ascension 整合包同装时 hunter / fanschat 模块消失。",
+      "source": "docs/research/new-scene-feasibility.md:186（confidents 帖 post-22464187）"
+    },
+    {
+      "a": { "dll": "MetroRuntimeRepair183.dll", "label": "MetroRuntimeRepair183（旧）" },
+      "b": { "dll": "Texture_Replacer.dll", "label": "旧版 Texture Replacer" },
+      "reason": "旧版 MetroRuntimeRepair183.dll 与旧版 Texture_Replacer 冲突，换修复版 DLL 可解。",
+      "source": "docs/research/new-scene-feasibility.md:186（Verdda post-22485674）"
+    }
+  ],
+  "stageTypeFormats": ["sfmpoc-map", "customstage"],
+  "sceneNameFormats": ["sfmpoc-map"],
+  "knownHosts": {
+    "com.sfm.poc": "SfmPoC",
+    "local.sfm.customstage": "SFM_CustomStage",
+    "SFM_custom_mission": "Custom Missions 1.x",
+    "SFM_custom_mission_v2": "Custom Missions v2",
+    "local.sfm.moreactions": "MoreActions",
+    "local.sfm.bicycle": "Bicycle",
+    "local.gpt.collectibles": "Collectibles",
+    "com.TetoraFetora.SFMCosplayLoaderMod": "Cosplay Loader",
+    "com.kumarin.Texture_Replacer": "Texture Replacer"
+  }
+}

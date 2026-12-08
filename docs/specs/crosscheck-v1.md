@@ -1,0 +1,202 @@
+# 规格交叉校对清单 v1（票 #3）
+
+- **版本**：v1.0（票 #3 的收口稿）。
+- **状态**：有效。「待回填」的条目在对应事项定案后，由定案人回填到「处理」列并更新「最后核对」。
+- **最后核对**：2026-12-08（当晚按负责人定案 L1–L12 回写，见 §3.1）。
+- **依据的决策票号**：#1（规格地图：D1–D17、Decisions so far、Not yet specified、Out of scope）、#3（本票：输入清单、负责人定案建议、B8 定案、提前开工说明）、#20 #11 #16 #14 #21 #22 #18 #8 #6 #12（决策票）、#10 #19（原型票，只取已核实的事实）。
+- **校对对象**：docs/specs/mod-json-v1.md、docs/specs/launcher-requirements-v1.md、docs/specs/skill-toolchain-v1.md、docs/adr/0001-launcher-stack.md；用词以 GLOSSARY.md 为准（GLOSSARY-MAP.md 是索引）。
+- **行号**：都是 2026-12-08 本次汇编**之后**的行号（`文件:行`）；文件再改动后行号会漂，按「问题」列的关键词 grep 即可。
+
+## 1 怎么读
+
+- 一行一个问题：问题是什么、在哪、怎么处理、依据哪张票。
+- 类别：**字段**（mod.json 字段名 / 取值 / 上限）、**边界**（谁负责什么、三档用词、硬约束）、**术语**（GLOSSARY）、**引用**（票号 / 路径 / 行号 / 章节号）、**过期内容**、**互相矛盾**、**研究笔记出入**（不改笔记，交负责人）、**定案落实**（#3 定案建议 A / B / C / D 的落笔）、**已知事实**（本次核实后写进文档的）、**占位**（写成占位、待回填）。
+- 「处理」列的状态：已处理 / 待回填 / 交负责人 / 交用户。
+
+## 2 校对清单
+
+### 2.1 #3 定案建议 A（mod 规范）
+
+| 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| A-01 | 字段 | `name` 长度三处写法不一：Schema 硬上限 500、规范写 1–64、用例 `name-too-long` 按规范报错 | docs/specs/mod-json-v1.md:41、:137 | 已处理：§3 改「建议 ≤ 64 字，硬上限 500 字」，超过 64 给警告、超过 500 给错误 | #3 定案 A1 |
+| A-02 | 字段 | `authors` 等数组重复项：§6.3 写「数组里有重复项」，字段表只对 tags / languages 写不重复，Schema 只有 tags / languages / gameVersions 有 uniqueItems | docs/specs/mod-json-v1.md:59、:127 | 已处理（规范）：四个字符串数组不重复、四个对象数组按 guid / path 去重 = 错误。**已处理（2026-12-08 定案 L2）**：Schema 给 `authors` 加 `uniqueItems` 由 skill 原型同一轮改（Schema + 校验器副本 + 用例），随 #19 的提交入库——**已落地**：#19 阶段 1d 已改 `schemas/mod-json/v1.schema.json` 与校验器副本，见 §3.1 | #3 定案 A2；#19 交叉核对真分歧 2 |
+| A-03 | 边界 | `content[].path` 在 `plugins/` 下且不是 more-actions：规范 §3 不允许、Schema 正则会拒，启动器原型只警告后导入 | docs/specs/mod-json-v1.md:127；docs/specs/launcher-requirements-v1.md:90 | 已处理：规范不变并写明「启动器正式实现按错误处理」 | #3 定案 A3；#19 交叉核对真分歧 1 |
+| A-04 | 字段 | more-actions 的 `content[].path` 写法：§4 文字与 Schema 正则不一致 | docs/specs/mod-json-v1.md:74 | 已处理：以 Schema 正则为准，文字改 `plugins/<目录>/Actions/<动作包名>` | #3 定案 A4 |
+| A-05 | 边界 | 文件层检查（文件类型、bundle 头、icon、内容 JSON 可解析）规范没写是错误还是警告；「§4 清单」里没有一份文件类型白名单 | docs/specs/mod-json-v1.md:80、:82–96、:132 | 已处理：错误 / 警告各一组写进 §6；白名单按 §4 表「包里应有的东西」归纳成表。**已处理（2026-12-08 定案 L1）**：白名单以校验器现行清单为准写进 §4（来源 `.agents/skills/sfm2-mod-kit/scripts/packutil.py:24–104`，只读）；`.bytes` 去掉 = 出现即错误；包根另允许 CREDITS / LICENSE 文本；任务 v2 资源子目录、音频格式：在清单内即可，清单外 = 错误。附带发现：`packutil.py` 的 `PLUGIN_DIR_EXTS` 里 toml 写成无点的 `toml`，规范按 `.toml` 写，校验器同步时一并修（交 #19）——**已落地**：#19 阶段 1d 去掉 `.bytes`、修正 `.toml` 笔误，新增用例 `filetype-bytes-not-allowed`、`ok-plugin-toml`，见 §3.1 | #3 定案 A5；#19 BUILD-RESULT 疑问 |
+| A-06 | 字段 | §7 写「声明了内容格式 = 自动硬依赖宿主，不必再写 depends」，而 skill 的任务规则要求显式写（不写出 `W_DEP_HOST_NOT_DECLARED`） | docs/specs/mod-json-v1.md:139、:153 | 已处理：§7 写明显式写只是建议；§6 警告 3 保持 | #3 定案 A6 |
+| A-07 | 字段 | `plugins[].path` 指向目录里有多个 DLL、或目录里有未声明的 DLL，规范未写 | docs/specs/mod-json-v1.md:140 | 已处理：写进 §6 警告 4（任一 DLL 与声明一致即通过） | #3 定案 A7 |
+| A-08 | 字段 | 任务包之间无法用 `conflicts` 声明冲突（只认插件 GUID） | docs/specs/mod-json-v1.md:154、:192；docs/specs/launcher-requirements-v1.md:196 | 已处理：写明 v1 不扩展，靠落点重复、`stageType` 跨包去重、内置规则表；是否扩展列入尚未定案 | #3 定案 A8；#10 原型疑问 2 |
+| A-09 | 占位 | MoreActions 的扫描根若是「自身程序集目录的父级」，现行「包内 plugins/ → 一条目录联接」看不到别的包的 Actions | docs/specs/mod-json-v1.md:103、:188；docs/specs/launcher-requirements-v1.md:192 | 待回填：§5 写成占位（两种结果各自改哪一条都写了）；等 #10 进游戏看 `ACTION_BUNDLES_DISCOVERED` / `ACTION_BUNDLES_READY` 发现行 | #3 定案 A9；#21；#10 |
+
+### 2.2 #3 定案建议 B（启动器）
+
+| 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| B-01 | 占位 | 文件符号链接的特权来源没定；降权且未开开发者模式时单文件内容条目（任务包）装不上 | docs/specs/launcher-requirements-v1.md:77–85；docs/adr/0001-launcher-stack.md:121；docs/specs/mod-json-v1.md:108 | 待回填：三选项（保持符号链接并提示 / 改硬链接 / 混合）的做法、后果、会影响哪些条目写成表；拍板前按甲（现行规范）实现 | #3 定案 B1；#12；#10 原型问题 6 |
+| B-02 | 边界 | 非受管内容之间的已知冲突（真实副本里 Custom Missions 1.x 与 v2 同时手装）每次操作都重复出警告 | docs/specs/launcher-requirements-v1.md:34、:114 | 已处理：降到提示级，只在「未接管」分组与环境体检里列；非受管 × 受管的冲突仍是警告（#16 规则 11） | #3 定案 B2；#10 原型问题 5 |
+| B-03 | 边界 | S1「清理旧项目残留」的识别范围：#6 写三类（指向旧项目目录的联接、旧框架的 DLL、旧项目配置文件），#3 定案 B3 写三类（旧联接 4 个、旧格式 mod.json、旧项目的 mod 库目录），两份清单不完全重合 | docs/specs/launcher-requirements-v1.md:50、:132–144；GLOSSARY.md:83 | 已处理：合并成五类封闭清单。**已处理（2026-12-08 定案 L3）**：范围确认，加三条限制（mod 库目录只报告不删；旧格式 mod.json 只是识别依据；配置文件只随所属插件一起删）+ 删 ManakaFramework 前列出依赖它的插件 | #6 S1；#3 定案 B3；docs/research/manaka-mod-station-inventory.md:65–68 |
+| B-04 | 边界 | M5 没说清被阻断的 mod 留不留在启用集合、依赖满足后要不要再点一次 | docs/specs/launcher-requirements-v1.md:111、:162；GLOSSARY.md:226 | 已处理：启用 = 意图、部署 = 结果；「无法生效」的 mod 留在启用集合，依赖满足后的下一次检查自动部署并提示；AC4 补「自动完成部署」；GLOSSARY 新增词条 | #3 定案 B4；#10 原型疑问 7 |
+| B-05 | 边界 | 导入 = 拷贝入库，体积翻倍，要不要「原地导入」 | docs/specs/launcher-requirements-v1.md:93 | 已处理：写明 v1 保持拷贝入库，不做原地导入 | #3 定案 B5；#10 原型疑问 10 |
+| B-06 | 边界 | 还原纯原版「只删不补」：基线里缺的、被改过的文件怎么处理 | docs/specs/launcher-requirements-v1.md:128、:195 | 已处理：写明只报告不修复（负责人确认，2026-12-08 定案 L5）；「从基线拷回」留在尚未定案（v2） | #3 定案 B6；#10 原型疑问 6 |
+| B-07 | 边界 | 两份校验器各查什么没有总说明：启动器原型不查任务 v1 的内容规则，skill 校验器不查文件类型白名单 | docs/specs/launcher-requirements-v1.md:96；docs/specs/mod-json-v1.md:115–121；docs/specs/skill-toolchain-v1.md:86；GLOSSARY.md:256 | 已处理：三处写同一分工——启动器只查清单层 + 文件层，内容内部规则只由 skill 查；能写成 Schema 的以后整理到 `schemas/content/`（v2） | #3 定案 B7；#19 交叉核对「启动器未查 26」 |
+| B-08 | 边界 | C# 侧 JSON Schema 库未定；两边在 BOM、非 UTF-8、重复键三条用例上判定不同 | docs/specs/launcher-requirements-v1.md:44、:90；docs/adr/0001-launcher-stack.md:40、:101、:126；docs/specs/mod-json-v1.md:117、:120 | 已处理：JsonSchema.Net 6.0.3（net6.0 钉此版本）；启动器调库前自己做严格 UTF-8 解码、拒绝 BOM、拒绝重复键；Schema 之外每个实现各写一份手写规则（约 42 条），用例集共用 | #3 B8 定案；docs/research/probe-jsonschema-net.md |
+| B-09 | 已知事实 | 存档落点与「换副本不等于换存档」没写进 M11 | docs/specs/launcher-requirements-v1.md:39 | 已处理：M11 写明落点 `%USERPROFILE%\AppData\LocalLow\SheableSoft\SecretFlasherManaka\SaveData\`（0.sd、s.sd；旁边 SaveDataBackup\）、位置由 `app.info` 的公司名 / 产品名决定、任何副本共用同一份存档 | #3 定案 B9；#10 评论 2；本次只读核实 |
+| B-10 | 占位 | 定案建议「exe 文件版本 → changelog.txt 首个版本 → 都取不到就跳过」在真实副本上两个来源都读不到游戏版本（读到的是 Unity 引擎版本与 BepInEx 的变更日志） | docs/specs/launcher-requirements-v1.md:146–158；docs/specs/mod-json-v1.md:138；GLOSSARY.md:232 | **已处理（2026-12-08 定案 L4）**：§4.8 改为「设置里手填一次，默认留空；留空 = 跳过警告并显示提示」，附核实记录（实际值见 §5）与理由；读目录名、解析 data.unity3d 记为已否 | #3 定案 B10；本次只读核实 |
+| B-11 | 定案落实 | 参考实现的位置与形态没有在需求规格里说明 | docs/specs/launcher-requirements-v1.md:176 | 已处理：§6 写明参考实现保留在 `prototypes/launcher/`（Sfm2.Launcher.Core + Sfm2.Launcher.Cli，命令行入口） | #3 定案 B11；prototypes/launcher/README.md |
+
+### 2.3 #3 定案建议 C（skill）
+
+| 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| C-01 | 定案落实 | 校验器退出码只有 0 / 1，工具自身失败（参数、jsonschema、报告目录落在包内）没有区分 | docs/specs/skill-toolchain-v1.md:89；GLOSSARY.md:276 | 已处理：补退出码 2 = 工具自身失败，与「包不合格」分开 | #3 定案 C1；SKILL.md:65 |
+| C-02 | 过期内容 | 「用例集从现有 7 个边界用例起步」已过期（实际从零建、现 103 条：valid 38 / invalid 65，#19 阶段 1d 后） | docs/specs/skill-toolchain-v1.md:91；GLOSSARY.md:330 | 已处理：改为「从零建，条数以 `schemas/mod-json/cases/README.md` 为准；改规则前先加用例」 | #3 定案 C2；#19 评论 5 |
+| C-03 | 定案落实 | 用例集的警告期望落后于校验器 0.2.0 | docs/specs/skill-toolchain-v1.md:170–184；schemas/mod-json/cases/README.md:17–18 | 已处理：§11 记录现状——期望已回填（88 / 101 条改动），断言仍是「必须包含」；要不要升级成「恰好相等」交负责人 | #3 定案 C3；BUILD-RESULT §9 |
+| C-04 | 定案落实 | 「以 DLL 为准」规则需要真实编译的最小 DLL 夹具（假 DLL 读不出元数据，8 条用例不可比） | docs/specs/skill-toolchain-v1.md:166；schemas/mod-json/cases/README.md:19、:134 | 已处理：§10 记录夹具现状（`schemas/mod-json/cases/_fixtures/`：README、build.ps1、src）；夹具由 skill 原型一轮入库 | #3 定案 C4；#19 |
+| C-05 | 占位 | 「每种内容类型的关键行表」只有 Custom Missions 1.x 的 3 条成功行见过真实日志 | docs/specs/skill-toolchain-v1.md:106–128、:170 | 待回填：§7 写成占位表（30 条里 7 条已验证、23 条待验证）；等 #19 进游戏 | #3 定案 C5；#19 |
+| C-06 | 定案落实 | 示例包的坐标是占位值，README 没说明 | examples/mission-pack/README.md:24 | 已处理：加一句「示例里的坐标是占位值，校验器会出占位坐标警告（`W_COORD_PLACEHOLDER`）」 | #3 定案 C6 |
+
+### 2.4 #3 定案建议 D（ADR）
+
+| 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| D-01 | 定案落实 | ADR §8 第 1 条「C# 侧 JSON Schema 库」仍列为未定案 | docs/adr/0001-launcher-stack.md:40、:101、:126 | 已处理：§2 加一行、§6 加已实测、§8 改为「已关闭」并记备选不采用的理由 | #3 定案 D、B8 |
+| D-02 | 定案落实 | §8 第 3 条「命令行入口的形态」未写 | docs/adr/0001-launcher-stack.md:128 | 已处理：按原型写回（全局选项在前、子命令在后、简体中文 + 稳定关键字、RESULT 行、退出码 0 / 1、11 个子命令）；「是否随 v1 发布物分发」仍未定 | #3 定案 D；prototypes/launcher/README.md:77–87 |
+| D-03 | 定案落实 | §8 第 4 条「三层怎么落到工程」未写 | docs/adr/0001-launcher-stack.md:129 | 已处理：两个工程（Sfm2.Launcher.Core + Sfm2.Launcher.Cli），界面工程原型未建 | #3 定案 D；prototypes/launcher/README.md |
+| D-04 | 定案落实 | §8 第 5 条「WPF 界面层自动化测试」未写 | docs/adr/0001-launcher-stack.md:122、:130 | 已处理：写明原型没有界面层、自动化测试没做，仍未验证 | #3 定案 D |
+
+### 2.5 术语、字段、边界、引用、过期内容、矛盾
+
+| 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| T-01 | 术语 | GLOSSARY「启动器」词条写「启停、排序、依赖/冲突检测」，GLOSSARY-MAP 写「依赖/冲突/排序检测」，与 #16「不做排序界面」矛盾（沿用自地图 D5） | GLOSSARY.md:170–173；GLOSSARY-MAP.md:15 | 已处理：去掉「排序」，边界写「不提供排序——加载顺序由 BepInEx 按插件自己声明的依赖决定」 | #16；地图 Out of scope |
+| T-02 | 术语 | 文档里反复用「启用 / 部署」「检查结果三档」「校验分层」「本机游戏版本」但 GLOSSARY 没有词条 | GLOSSARY.md:226、:232、:250、:256；docs/specs/launcher-requirements-v1.md:19 | 已处理：按 GLOSSARY-FORMAT 新增四个词条（定义 / Avoid / 边界 / 场景），启动器规格 §2 的术语清单同步 | GLOSSARY-FORMAT.md；#3 B4、B7、#16 |
+| T-03 | 术语 | 「非受管内容」「未接管」边界没写 B2 的提示级 | GLOSSARY.md:68–71、:75 | 已处理：边界补「彼此之间的已知冲突只到提示级，只在未接管分组与环境体检里列出」 | #3 B2 |
+| T-04 | 术语 | 「清理旧项目残留」边界只举例，不是封闭清单 | GLOSSARY.md:80–83 | 已处理：边界改为封闭清单（见 B-03） | #3 B3 |
+| T-05 | 术语 | 「校验器（skill 一侧）」写「退出码 0 或 1」；「用例集」写「从现有 7 个边界用例起步」 | GLOSSARY.md:276、:330 | 已处理：随 C-01、C-02 改 | #3 C1、C2 |
+| T-06 | 术语 | GLOSSARY 头部仍写「服务于四份待产出的规格」 | GLOSSARY.md:5 | 已处理：改为「四份规格（已汇编）」 | #3 |
+| X-01 | 互相矛盾 | skill 规格 §1 说「产物只落在本地 mod 库」，§7 第 3 步说「产物写输出目录、由用户在启动器里导入」 | docs/specs/skill-toolchain-v1.md:13、:69 | 已处理：§1 改为「只落在用户本地的输出目录，由用户在启动器里导入 mod 库；不上传、不分发」 | #8 第 3 步；GLOSSARY「输出目录」 |
+| X-02 | 互相矛盾 | M6「只警告」与 B2「非受管之间只到提示级」 | docs/specs/launcher-requirements-v1.md:34、:114 | 已处理：M6 改「最多到警告」 | #3 B2 |
+| X-03 | 互相矛盾 | ADR §8 第 1 条未定 vs #3 B8 已定 | docs/adr/0001-launcher-stack.md:126 | 已处理（同 D-01） | #3 B8 |
+| X-04 | 互相矛盾 | 地图 D5「排序」「不做版本检测」与 #16（无排序界面）、#20（gameVersions 警告）字面不一致 | 地图 #1 正文（本票不改） | 不改地图：排序已被 #16 取代并进 Out of scope；gameVersions 只警告不拦截，不属「版本适配 / 更新检测」。**已交负责人**（2026-12-08 定案 L11：地图正文由负责人在收尾时补注，文档不再改） | #16；#20；地图 Out of scope |
+| X-05 | 互相矛盾 | 两份原型结果文档对「副本与真实安装是否共用存档」说法不同：launcher RESULT.md §7 写「没有核实」，#10 评论 2 写「共用」 | docs/specs/launcher-requirements-v1.md:39 | 已处理：以 #10 评论 2 + 本次只读核实为准（共用），写进 M11 | #3 B9 |
+| X-06 | 互相矛盾 | S1 识别范围两份清单不重合（同 B-03） | docs/specs/launcher-requirements-v1.md:132–144 | 已处理（合并为五类；范围已确认，2026-12-08 定案 L3） | #6；#3 B3 |
+| R-01 | 引用 | ADR §1 / §4 / §6 用启动器规格的**行号**做引用（:137、:37、:29 …），规格一改行号就失效 | docs/adr/0001-launcher-stack.md:12–27、:75、:108 | 已处理：全部改成「文件 + 章节 + 需求编号」（如 §3.1 M12） | 本次核对 |
+| R-02 | 引用 | 启动器规格 §6 把 #12、#10 写成「留给下游的输入」，#12 已定案、#10 已到 90% | docs/specs/launcher-requirements-v1.md:176 | 已处理：改为「与下游的衔接（现状）」：#12 已定（ADR-0001）、#10 参考实现位置、#3 本票 | #12；#10 |
+| R-03 | 引用 | mod-json §10 的三条指针（导入向导、依赖检测算法、skill 合规）仍写成「留给 #6 / #16 / #18」 | docs/specs/mod-json-v1.md:177–182 | 已处理：改为「已定 + 指向文档章节」；另补 #21 扫描根更正与 map-loader-packages 补充节 | #6；#16；#18；#8；#21 |
+| R-04 | 引用 | 引用的文件路径、票号、章节号逐个核对 | 四份规格 + ADR + GLOSSARY | 已处理：所有 `docs/research/*.md`、`prototypes/launcher/README.md`、`schemas/mod-json/v1.schema.json`、`.agents/skills/sfm2-mod-kit/references/error-codes.md`、`examples/mission-pack/README.md` 都存在；票号 #3 #5 #6 #8 #10 #11 #12 #14 #16 #18 #19 #20 #21 #22 都是地图 #1 的子票；ADR 引用的研究笔记行号（launcher-tech-selection-brief.md:52、:101；probe-junction-behavior.md:18、:19、:27）未变 | 本次核对 |
+| O-01 | 过期内容 | skill 规格 §5「从现有 7 个边界用例起步」（同 C-02） | docs/specs/skill-toolchain-v1.md:91 | 已处理 | #3 C2 |
+| O-02 | 过期内容 | ADR §6「文件符号链接未单独测」：原型已在提权环境建成、降权环境建不成 | docs/adr/0001-launcher-stack.md:108 | 已处理：改写为原型事实 | #10 RESULT |
+| N-01 | 研究笔记出入 | MoreActions 发现行的关键字两份笔记不一样：host-content-scan-roots.md:42 写 `ACTION_BUNDLES_DISCOVERED`，map-loader-packages.md:187 写 `ACTION_BUNDLES_READY` | docs/research/ 两处（未改） | 不改笔记，交负责人：#10 进游戏以实际日志为准；文档里两个关键字都写了 | #21；#20 回填 |
+| N-02 | 研究笔记出入 | launcher-tech-selection-brief.md 以 .NET 10 为基线，决策是 .NET 6 | docs/research/launcher-tech-selection-brief.md（未改） | 不改笔记：ADR §3、§5 已记录取舍与被否方案 | #12；D17 |
+| N-03 | 研究笔记出入 | 研究笔记写 SfmPoC「按自身 DLL 目录 + Maps 扫描」，#21 已更正为 plugins 根 | docs/research/map-loader-packages.md（未改，补充节已记更正） | 不改笔记；规范 §5 与 §10 按 #21 更正写 | #21；#14 第 5 条 |
+| N-04 | 研究笔记出入 | map-loader-packages.md:186「两包均无 expression.json、无 bundle 引用字段 → 纯配置型动作包成立」推断偏强：两个样本（自行车插件的 `Bicycle/action.json`、`BicycleSeatUse/action.json`）是该插件自己动作的调参覆盖，动作本体由 SFM.Bicycle.dll + bicycle-original.bundle 提供；证据只支持「MoreActions 接受只有 action.json 的描述符」，不支持「没有插件的动作包也能被发现并生效」 | docs/research/map-loader-packages.md:186（未改）；docs/specs/skill-toolchain-v1.md:22、:176 | 不改笔记：skill §2、§11 改为「实验性 + 没有可测样本」，并写清定案需要什么样的事实（见 §3） | 负责人核实（2026-12-08，本会话消息）；#8 |
+
+## 3 尚未定案汇总
+
+每条写清等谁、等什么证据、落在哪份文档哪一节。标「★」的等负责人或用户拍板，其余等原型票进游戏；2026-12-08 已回写的定案见 §3.1。
+
+| 项 | 等谁 | 等什么证据 / 选项 | 落在哪 |
+| --- | --- | --- | --- |
+| ★ 单文件内容条目的特权来源（B1） | 用户 | 甲：保持文件符号链接 + 提示（不改系统设置的用户装不了任务包）；乙：改硬链接（免特权，不能跨卷，改写副本即改写库）；丙：混合（测试面翻倍） | docs/specs/launcher-requirements-v1.md §4.1；docs/adr/0001-launcher-stack.md §8；docs/specs/mod-json-v1.md §5 |
+| ★ WPF 界面层自动化测试做到什么程度 | 建设地图 | FlaUI 未验证；原型没有界面层 | docs/adr/0001-launcher-stack.md §8 |
+| MoreActions 的扫描根与联接粒度（A9） | #10 进游戏 | `ACTION_BUNDLES_DISCOVERED` / `ACTION_BUNDLES_READY` 发现行（两份笔记关键字不同，以实际日志为准） | docs/specs/mod-json-v1.md §5、§10；docs/specs/launcher-requirements-v1.md §7 |
+| 内容落点用链接读取是否被各加载器接受；游戏能否透过文件符号链接读任务文件 | #10 进游戏 | SfmPoC、SFM_CustomStage、Cosplay Loader、Custom Missions v1 各装一个包；通过前内容包只导入 + 校验（S3） | docs/specs/mod-json-v1.md §10；docs/specs/launcher-requirements-v1.md S3、§7 |
+| ModImages / ModCosplays / ModMaterials 的联接方式 | #10 实测 | Texture Replacer、Cosplay Loader 是否扫子目录；不通过则退到逐文件符号链接 | docs/specs/launcher-requirements-v1.md S2、§7；docs/specs/mod-json-v1.md §4、§10 |
+| 两个任务宿主（Custom Missions 1.x 与 v2）是否同时被 BepInEx 加载 | #10 进游戏 | 决定 §4.4 第 7 步在体检里的措辞 | docs/specs/launcher-requirements-v1.md §4.4、§7 |
+| `anim-replacer` 的宿主 GUID 与扫描根 | 社区 DLL 样本 | 本机没有该 DLL；识别方式已定（按 DLL 文件名） | docs/specs/mod-json-v1.md §4、§10 |
+| 内容包之间用 `conflicts` 声明冲突（A8） | 建设地图 | 按实际样本评估要不要按「内容格式 + name」声明 | docs/specs/mod-json-v1.md §7、§10；docs/specs/launcher-requirements-v1.md §7 |
+| 导入向导的布局对照表覆盖哪些社区包 | 建设地图 | 实现期按样本补；#10 原型先用 SfmPoC 包验证重排 | docs/specs/launcher-requirements-v1.md §4.3；地图 Not yet specified |
+| 纯配置型动作包能否生效 | #19 进游戏 | 目前没有可测样本。需要的事实：在一个没有 DLL 的插件目录下放 `Actions/<名>/action.json`（如 `{"nativeKind":"<原版动作名>"}`），进游戏看日志是 `ACTION_BUNDLES_DISCOVERED` / `MORE_ACTIONS_READY packs=` 的计数里出现，还是 `ACTION_PACK_REJECTED file=` | docs/specs/skill-toolchain-v1.md §2 第一档、§11 |
+| Blender 是否必需；interop 临时索引工具的形态 | #19 | 实测 | docs/specs/skill-toolchain-v1.md §4、§8、§11 |
+| 日志关键行表；日志判读脚本的结论与退出码 | #19 / 负责人 | 进游戏收集真实日志（成功行与失败行） | docs/specs/skill-toolchain-v1.md §7、§11 |
+
+### 3.1 已处理（2026-12-08 负责人定案 L1–L12，回写位置）
+
+| 项 | 定案 | 回写到 |
+| --- | --- | --- |
+| 文件类型白名单（A5，L1） | 以校验器现行清单为准；`.bytes` 出现即错误；包根另允许 CREDITS / LICENSE 文本；清单内即可、清单外 = 错误 | mod-json-v1 §4 白名单表；§10 删去该行 |
+| `authors` uniqueItems（A2，L2） | 已改；#19 阶段 1d 已入库（精确比较、区分大小写） | mod-json-v1 §3 |
+| L1 / L2 落地（#19 阶段 1d，lead 复核） | 校验器白名单去掉 `.bytes`、修正 `PLUGIN_DIR_EXTS` 里 `.toml` 缺点号的笔误；Schema `authors` 加 `uniqueItems`；用例集 103 条 = valid 38 / invalid 65，新增 `filetype-bytes-not-allowed`、`ok-plugin-toml` | `schemas/mod-json/cases/README.md`（条数以此为准）；`schemas/mod-json/cases/_fixtures/`（夹具与 `build.ps1`）；skill-toolchain-v1 §5 |
+| S1 五类范围（B3，L3） | 范围确认 + 三条限制 + 删框架前列出依赖它的插件 | launcher-requirements-v1 §4.7；GLOSSARY「清理旧项目残留」 |
+| 本机游戏版本（B10，L4） | 设置里手填一次，默认留空；留空 = 跳过警告并显示提示；②③ 已否 | launcher-requirements-v1 §4.8、§7；GLOSSARY「本机游戏版本」 |
+| 原版文件修复（B6，L5） | v1 只报告不修复；「从基线拷回」留 v2 | launcher-requirements-v1 §4.6、§7 |
+| 还原纯原版确认粒度（L6） | 一张清单、默认全选、可逐项取消、一次确认；自建链接 / 目录不单独确认 | launcher-requirements-v1 §4.6、§7 |
+| 命令行退出码（L7） | 0 成功 / 1 有错误 / 2 工具自身失败 / 3 阻断；RESULT 行保留 | launcher-requirements-v1 §6、§7；ADR-0001 §8 第 3 条 |
+| 命令行是否分发（L8） | 不分发；发布物 = 界面程序 + 核心库 | ADR-0001 §8 第 6 条 |
+| 用例集断言（L9） | v1 保持「必须包含」；「恰好相等」交建设地图 | skill-toolchain-v1 §11 |
+| venv 措辞（L10） | 「不自动安装」= 不装进全局或系统环境 | skill-toolchain-v1 §4、§11 |
+| X-04（L11） | 已交负责人补注地图正文 | 本清单 X-04 |
+| B1 特权来源（L12） | 仍等用户；拍板前按甲实现 | 保持 ★ 待回填 |
+
+
+## 4 交给建设地图的输入
+
+### 4.1 四份文档各覆盖了哪些已定决策
+
+| 文档 | 覆盖的决策 | 版本头 |
+| --- | --- | --- |
+| docs/specs/mod-json-v1.md | #20（12 条：包结构、id / version、多语言 name、tags / primaryTag / explicitContent / languages、gameVersions、链接部署、depends / conflicts、saveRisk、校验、谁写 mod.json、与旧 v1 异同）；#11（12 个内容类型标签、主标签、承载形式 3 种、分级开关、语言代码）；#16（§7 写法：全硬依赖、不设排序、检测行为指针）；#14 / #20 回填（两种地图格式、stageType、sfmpoc-map 落点）；#21（三类扫描根、固定子路径）；#22（不做改现有关卡）；#5（插件经目录联接加载实测）；#3 A1–A9；#6 补充决定（成环、以 DLL 为准） | v1.0；已定稿；2026-12-08；#20 #11 #16 #14 #21 #22 #18 #8 #6 #5 #3 |
+| docs/specs/launcher-requirements-v1.md | #6（M1–M16、S1–S3、W1–W9、AC1–AC11、两条补充决定）；#16（规则表 11 条、三档、检测时机）；#20（链接部署、不拷贝、只写三个根）；#14（S3 闸门）；#22（W8）；#3 B1–B11、D；#10 原型发现（存档落点、特权检测、非受管噪音） | v1.0；已定稿；2026-12-08；#6 #16 #20 #14 #22 #3 #10 |
+| docs/specs/skill-toolchain-v1.md | #8（工具链、v1 三档范围、校验器规范、五步验证回路、知识库、模板、宿主与安装、产出）；#18（范围三档、产物、输入、四条红线、验证两层）；#14 / #22（地图不进 skill、改现有关卡不做）；#19 原型现状；#3 C1–C6 | v1.0；已定稿；2026-12-08；#8 #18 #20 #16 #6 #12 #19 #3 |
+| docs/adr/0001-launcher-stack.md | #12（net6.0 / C# 10、WPF、三层、SRM、mklink /J、文件符号链接、JSON 状态、发布、构建；.NET 6 取舍与退出条件；被否方案）；D17（用本机 .NET 6 SDK）；#3 B8（JsonSchema.Net 6.0.3）、D（§8 按原型回写） | v1.0；已采纳；2026-12-08；#12 #6 #8 #3 #10 |
+
+### 4.2 地图「用户决定」D1–D17 落在哪
+
+| 决策 | 落点 | 备注 |
+| --- | --- | --- |
+| D1 终点 = 四份规格 | 四份文档本身 + 本清单 | 建设另开地图 |
+| D2 先自用、仅 Windows | docs/specs/launcher-requirements-v1.md §1；docs/adr/0001-launcher-stack.md §3 | 推社区前要做的改动记在 ADR §3 退出条件 |
+| D3 mod 由用户用 AI 生成；启动器只装 skill 产出的包 | docs/specs/skill-toolchain-v1.md §1；docs/specs/launcher-requirements-v1.md §1（不是下载器） | — |
+| D4 分类法由 lead 起草、用户批准 | #11 → docs/specs/mod-json-v1.md §3 tags | — |
+| D5 启停 + 排序 + 依赖/冲突检测 + 备份还原 + NSFW + 启动游戏 | docs/specs/launcher-requirements-v1.md §3.1 M4、M5、M7、M15、M9 | 「排序」已被 #16 取代（W1）；「不做版本检测」= 不做适配与更新检测，gameVersions 只警告（#20） |
+| D6 仓库只放代码与元数据 | docs/specs/skill-toolchain-v1.md §8（知识库不打包游戏派生知识）、§6 红线 3 | — |
+| D7 界面 mod 用游戏自身 UI 框架 | docs/specs/skill-toolchain-v1.md §2 第三档（界面 mod 不做，第二阶段） | 细则地图 Not yet specified |
+| D8 skill = 标准 Agent Skill 包；启动器不内置 AI | docs/specs/skill-toolchain-v1.md §3；docs/specs/launcher-requirements-v1.md §1 | — |
+| D9 愿望清单（新服装、新剧情、界面、新地图、汉化） | docs/specs/skill-toolchain-v1.md §2 范围表（服装第二档、新剧情 = 任务第一档、界面第三档、新地图不做 + 流程指引、汉化 = translation + zh） | — |
+| D10 分级一致、拒绝未成年 / 非自愿、产物只存本地 | docs/specs/skill-toolchain-v1.md §6 红线 1、2；docs/specs/mod-json-v1.md §3 explicitContent | — |
+| D11 旧项目推倒重来 | docs/specs/launcher-requirements-v1.md §3.1 M2（全新实现）、S1（只清理残留）；GLOSSARY「清理旧项目残留」 | — |
+| D12 承载 = BepInEx 6 + 带 mod.json 的包目录；不修改 data.unity3d | docs/specs/mod-json-v1.md §1、§2、§5；docs/specs/launcher-requirements-v1.md §1 | — |
+| D13 分类法五轴（修订：承载形式 3 种） | docs/specs/mod-json-v1.md §3（tags / primaryTag / languages / explicitContent）、§2（承载形式由内容推出，不写进清单）、§7（前置 = 依赖） | — |
+| D14 界面改进类 mod 第二阶段 | docs/specs/skill-toolchain-v1.md §2 | — |
+| D15 新地图先研究、标签预留 | #7 → #14：装现成地图包进启动器（docs/specs/mod-json-v1.md §4 两种格式）；生成不进 skill（docs/specs/skill-toolchain-v1.md §2） | — |
+| D16 中文、附推荐与事实依据 | 四份文档文风；docs/adr/0001-launcher-stack.md §3 | — |
+| D17 #8 / #12 全部按推荐 + 本机 .NET 6 SDK | docs/specs/skill-toolchain-v1.md 全文；docs/adr/0001-launcher-stack.md §2、§3 | 不要把任何地方改回 .NET 10 |
+
+### 4.3 研究 → 规格的对应
+
+| 研究票 / 笔记 | 被谁用 |
+| --- | --- |
+| #2 launcher-tech-options.md、launcher-tech-selection-brief.md | ADR §1、§5 |
+| #4 data-unity3d-and-runtime-replacement.md | skill §2（动作 / 贴图 / 界面的承载方式）；mod-json §1 边界 |
+| #5 插件构建与链接加载实测 | mod-json §5「已实测」；ADR §6；examples/plugin-hello/ |
+| #7 new-scene-feasibility.md | skill §2（完整新地图不做，只留流程指引）；#14 |
+| #9 cosplay-loader-format.md | mod-json §4 cosplay-part / cosplay-material；skill §2 第二档 |
+| #13 custom-missions-format.md | mod-json §4 任务 v1 / v2；skill §2、§7 |
+| #15 translation-anim-texture-formats.md | mod-json §4；skill §2 |
+| #17 il2cpp-plugin-workflow.md | skill §2 第二档、§9 插件模板；examples/plugin-hello/ |
+| #21 host-content-scan-roots.md | mod-json §4 落点、§5；launcher S2 / S3 |
+| #20 回填：map-loader-packages.md 末尾补充节 | mod-json §4（sfmpoc-map 落点、more-actions 结构、customstage id ≥ 16、宿主 GUID） |
+| docs/research/probe-jsonschema-net.md | ADR §2、§6；launcher M16；mod-json §6 |
+| docs/research/probe-junction-behavior.md、probe-srm-plugin-metadata.md、dsh-skill-discovery.md、bepinex6-plugin-loading-facts.md | ADR §6；skill §3 |
+
+## 5 本次核实过的事实（只读，没有写游戏目录）
+
+| 项 | 实际看到的值 | 用在哪 |
+| --- | --- | --- |
+| 存档落点 | `%USERPROFILE%\AppData\LocalLow\SheableSoft\SecretFlasherManaka\SaveData\`：0.sd（107,840 字节，2026-12-07 23:04）、s.sd（4,096 字节，2026-12-07 23:05）；同级有 `SaveDataBackup\`、`InputActionOverrides.json`；`SecretFlasherManaka_Data\app.info` = SheableSoft / SecretFlasherManaka | 启动器 M11 |
+| 游戏 exe 文件版本（`D:\AppPath\SecretFlasherManaka v1.1.3\SecretFlasherManaka.exe`） | FileVersion `2022.3.62.7762112`；ProductVersion `2022.3.62f2 (7670c08855a9)`；文件时间 2025-10-29 → 是 Unity 引擎版本 | 启动器 §4.8 |
+| 游戏根 `changelog.txt` 首个版本 | 首行「79 changes since v6.0.0-pre.2」→ 是 BepInEx 自带的变更日志 | 启动器 §4.8 |
+| `SecretFlasherManaka_Data\` 里有没有游戏版本 | 没有 `globalgamemanagers`；`app.info`、`boot.config` 无版本字符串；`readme.txt`（Shift-JIS）无版本号 → 游戏版本 1.1.3 只在目录名与研究笔记里 | 启动器 §4.8 |
+| C# / Python 校验器一致性 | 纯 Schema 判定 98 / 101 一致，3 条差异全在解析层（BOM、GBK、重复键）；Schema 之外共同手写规则 42 条 | ADR §6；mod-json §6 |
+| 用例集 | 103 条：valid 38 / invalid 65（#19 阶段 1d 后）；期望语义：valid 的 warnings / needsInGame 必须出现，invalid 的 errors 恰好 | skill §5 |
+| 原型命令行 | 11 个子命令；`RESULT` 行 + 退出码 0（OK、BLOCKED）/ 1（FAIL） | ADR §8 |
+| 日志关键行表 | `log-lines.json` 30 条，7 条已验证（BepInEx 2 条、Custom Missions 1.x 3 条成功行、v2 2 条），23 条待验证 | skill §7 |
+| 纯配置型动作包的样本 | 只有自行车插件自带的 `Bicycle/action.json`（`{"stats":{"staminaPerSecond":0.05}}`）与 `BicycleSeatUse/action.json`（`{"nativeKind":"SitDildo"}`），都是该插件自己动作的调参覆盖 → 没有可测样本 | skill §2、§11 |
+
+## 6 没有动的东西
+
+- `schemas/`、`prototypes/`、`.agents/`、`docs/research/`、`examples/`（除 mission-pack README 加一句）都没有改；`schemas/mod-json/cases/` 当时有另一张票（skill 原型）的未提交改动，与本票无关。
+- `docs/agents/domain.md` 没有过期陈述，未改。
+- 地图 #1 正文与各票没有改；X-04 记给负责人。
+- 没有 commit、没有 push。

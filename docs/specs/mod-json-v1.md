@@ -1,9 +1,13 @@
 # mod 规范 v1：包目录与 mod.json 清单
 
-- **状态**：已定稿（票 [#20](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/20)，2026-12-08，用户逐条确认）。落点与宿主 GUID 已按文档与 DLL 字符串核实（2026-12-08，见 §4、§10）；扫描根与联接粒度已按 docs/research/host-content-scan-roots.md 回填（2026-12-08）。仍待原型票（[#10](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/10) 启动器原型）实测的格子是「内容落点用链接读取是否被各加载器接受」。
+- **版本**：v1.0（汇编稿，票 #3）。
+- **状态**：已定稿（票 [#20](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/20)，2026-12-08，用户逐条确认）；#3 汇编时按负责人定案建议 A1–A8 补齐条款，A9 等 [#10](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/10) 进游戏验证。
+- **最后核对**：2026-12-08（交叉校对记录见 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)）。
+- **依据的决策票号**：#20（本规范）、#11（分类法）、#16（依赖与冲突）、#14 / #21 / #22（地图格式、扫描根、改现有关卡不做）、#18 / #8（skill 一侧怎么用本规范）、#6（导入向导进 v1；成环与「以 DLL 为准」两条补充决定）、#5（插件链接加载实测）、#3（A1–A9、校验分工 B7、共享 Schema B8）。
 - **适用**：游戏 1.1.3 + BepInEx 6（IL2CPP，be.793 实测）。
 - **依据**：`docs/research/` 下的调研笔记；插件的链接加载已在本机进游戏验证（票 [#5](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/5)）。
-- **配套文件**：JSON Schema `schemas/mod-json/v1.schema.json`；示例包 `examples/plugin-hello/`、`examples/mission-pack/`。
+- **配套文件**：JSON Schema `schemas/mod-json/v1.schema.json`；用例集 `schemas/mod-json/cases/`；示例包 `examples/plugin-hello/`、`examples/mission-pack/`。
+- **仍未实测的格子**：「内容落点用链接读取是否被各加载器接受」与「MoreActions 的扫描根」（都等 #10 进游戏，见 §10）。
 
 ## 1. 一句话
 
@@ -27,16 +31,16 @@
 
 ## 3. mod.json 字段表
 
-文件固定叫 `mod.json`，放包根目录；UTF-8 无 BOM；严格 JSON（不许注释、尾逗号）；≤ 64KB。
+文件固定叫 `mod.json`，放包根目录；UTF-8 无 BOM；严格 JSON（不许注释、尾逗号）；≤ 64KB。同一个对象里出现重复键按语法错误处理（两份校验器都在解析前显式拒绝，依据 docs/research/probe-jsonschema-net.md）。
 
 | 字段 | 必填 | 类型与取值 | 规则 |
 | --- | --- | --- | --- |
 | `schemaVersion` | 是 | 整数，本版 = 1 | 比启动器认识的大 → 该包只读（可看可卸，不可部署）。 |
 | `id` | 是 | 小写「作者.名字」式：≥ 2 段，点分隔，每段 `[a-z0-9][a-z0-9_-]{0,63}`，总长 ≤ 128 | 首次导入后不可改；改 id = 另一个 mod。启动器查重。 |
 | `version` | 是 | 语义化版本（`主.次.修订`，允许预发布/构建号） | 同一 id 只留最高版本；降级要用户确认。 |
-| `name` | 是 | 对象：语言代码 → 文字（≥ 1 种；每条 1–64 字） | 取值顺序：界面语言 → 同语言其他地区 → 英文 → 第一个。skill 固定产出中文 + 英文。 |
-| `description` | 否 | 对象：语言代码 → 文字（每条 ≤ 500 字） | 同上回退。 |
-| `authors` | 是 | 字符串数组，1–16 项 | 自由署名。 |
+| `name` | 是 | 对象：语言代码 → 文字（≥ 1 种；每条建议 ≤ 64 字，硬上限 500 字） | 取值顺序：界面语言 → 同语言其他地区 → 英文 → 第一个。超过 64 字只是警告（版式问题），超过 500 字（Schema 的 `maxLength`）才是错误。skill 固定产出中文 + 英文。 |
+| `description` | 否 | 对象：语言代码 → 文字（每条 1–500 字，硬上限） | 同上回退。 |
+| `authors` | 是 | 字符串数组，1–16 项，不重复（精确比较，区分大小写；Schema `uniqueItems`，#19 阶段 1d 已加） | 自由署名，每项 1–64 字符；重复 = 错误。 |
 | `license` | 否 | 字符串（≤ 64） | 建议 SPDX 标识。 |
 | `homepage` | 否 | http(s) 地址 | 发布页或源码页。 |
 | `tags` | 是 | 内容类型代码数组，≥ 1，不重复 | 12 个封闭代码：`mission` `map` `costume` `texture` `animation` `translation` `character` `item` `vehicle` `ui` `tweak` `fix`。 |
@@ -44,13 +48,15 @@
 | `explicitContent` | 是 | true / false | 是否新增露骨的性内容。 |
 | `languages` | 是 | 语言代码数组，≥ 1，不重复 | 这个 mod 带来哪些语言的游戏内文字。 |
 | `saveRisk` | 是 | true / false | 停用或卸载后，已有存档可能读档出错或丢进度。任务包、服装包由 skill 默认置 true。 |
-| `gameVersions` | 是 | 版本字符串数组，≥ 1 | 作者验证过的游戏版本，如 `["1.1.3"]`；本机版本不在列表 → 警告，不拦截。 |
-| `depends` | 否 | `[{ guid, version? }]` | 硬依赖，见 §7。省略 = 无。 |
-| `conflicts` | 否 | `[{ guid, reason? }]` | 不能共存的插件，见 §7。省略 = 无。 |
-| `plugins` | 是（可为空数组） | `[{ path, guid, version }]` | `path`：`plugins/` 下的目录或 dll；`guid`、`version`：该 dll 的 BepInEx 插件 GUID 与版本（从 dll 读出来核对）。 |
-| `content` | 是（可为空数组） | `[{ type, format, path, name }]` | `type`：内容类型代码；`format`：§4 对照表里的格式代码；`path`：包内目录或文件（不得在 `plugins/` 下；唯一例外是 `more-actions`，它的动作包本来就放在 `plugins/` 里）；`name`：落点里用的名字（`sfmpoc-map` 必须等于 `map.json` 的 `id`）。 |
+| `gameVersions` | 是 | 版本字符串数组，≥ 1，不重复 | 作者验证过的游戏版本，如 `["1.1.3"]`；本机版本不在列表 → 警告，不拦截。「本机版本」从哪里取由启动器需求定（docs/specs/launcher-requirements-v1.md §4.8），取不到就不比对。 |
+| `depends` | 否 | `[{ guid, version? }]` | 硬依赖，见 §7。省略 = 无；同一个 `guid` 只能出现一次（重复 = 错误）。 |
+| `conflicts` | 否 | `[{ guid, reason? }]` | 不能共存的插件，见 §7。省略 = 无；同一个 `guid` 只能出现一次（重复 = 错误）。 |
+| `plugins` | 是（可为空数组） | `[{ path, guid, version }]` | `path`：`plugins/` 下的目录或 dll，同一个 `path` 只能出现一次（重复 = 错误）；`guid`、`version`：该 dll 的 BepInEx 插件 GUID 与版本（从 dll 读出来核对）。 |
+| `content` | 是（可为空数组） | `[{ type, format, path, name }]` | `type`：内容类型代码；`format`：§4 对照表里的格式代码；`path`：包内目录或文件（不得在 `plugins/` 下，违反 = 错误；唯一例外是 `more-actions`，它的动作包本来就放在 `plugins/` 里），同一个 `path` 只能出现一次（重复 = 错误）；`name`：落点里用的名字（`sfmpoc-map` 必须等于 `map.json` 的 `id`）。 |
 
 约束：`plugins` 与 `content` 至少一个非空。语言代码用 BCP-47 写法（`zh-CN`、`en`、`ja`、`th`、`uk`），比较时不区分大小写，规范写法是地区大写。
+
+数组不重复（#3 定案 A2）：四个字符串数组（`authors`、`tags`、`languages`、`gameVersions`）不允许重复项；四个对象数组按各自的键去重——`depends` / `conflicts` 按 `guid`，`plugins` / `content` 按 `path`；重复都是错误。Schema 给四个字符串数组（含 `authors`）都写了 `uniqueItems`（精确比较、区分大小写；`authors` 的一条由 #19 阶段 1d 补进 `schemas/mod-json/v1.schema.json` 与校验器副本，并加了用例；#3 负责人定案，2026-12-08），对象数组的去重由 Schema 之外的手写规则拒绝（见 §6）。
 
 ## 4. 内容格式对照表（v1）
 
@@ -65,45 +71,75 @@
 | `cosplay-part` | costume | 一个目录 | `descriptor.json` + `mesh.glb` | plugins 根 + `ModCosplays/<name>/`（扫描根：DLL 字符串推断） | 共享目录——待实测（加载器是否扫嵌套子目录未验证） | `com.TetoraFetora.SFMCosplayLoaderMod`（Cosplay Loader） | 部件 `modelName` |
 | `cosplay-material` | costume | 一个目录 | `descriptor.json` + 贴图 PNG | plugins 根 + `ModMaterials/<name>/`（扫描根：DLL 字符串推断） | 共享目录——待实测（加载器是否扫嵌套子目录未验证） | 同上 | 材质名 |
 | `texture-replacer` | texture | 一个目录 | PNG；文件名形如 `texture_00_<crc32 十六进制>_.png`，可带子目录（如 `Select/<套装>/`） | plugins 根 + `ModImages/<包内相对路径>`（扫描根：DLL 字符串推断） | 共享平铺目录——待实测 | `com.kumarin.Texture_Replacer`（Texture Replacer） | 目标相对路径 |
-| `more-actions` | animation | `plugins/` 下的一个目录（动作包） | `action.json`（只写与默认不同的字段）+ 可选 `<名>.bundle`、`expression.json`、音频 | 宿主插件自身目录的父级（＝部署后的 plugins 根）+ 任意插件目录/`Actions/<name>/`（扫描根：DLL 字符串推断；不另建链接：随包的 `plugins/` 整体联接进 `BepInEx/plugins/<id>/`） | 随 `plugins/` 整体联接 | `local.sfm.moreactions`（MoreActions） | 动作目录名 |
+| `more-actions` | animation | `plugins/<目录>/Actions/<动作包名>`（Schema 正则 `^plugins/.+/Actions/[^/]+$` 为准） | `action.json`（只写与默认不同的字段）+ 可选 `<名>.bundle`、`expression.json`、音频 | 宿主插件自身目录的父级（＝部署后的 plugins 根）+ 任意插件目录/`Actions/<name>/`（扫描根：DLL 字符串推断，等 #10 进游戏；不另建链接：随包的 `plugins/` 整体联接进 `BepInEx/plugins/<id>/`） | 随 `plugins/` 整体联接（若扫描根的推断被证实且 MoreActions.dll 深一层，要改为按顶层目录逐个联接，见 §5、§10） | `local.sfm.moreactions`（MoreActions） | 动作目录名 |
 | `anim-replacer` | animation | 一个目录 | 无后缀的 `animbundle` 文件 | plugins 根 + `AnimReplacer/<包内相对路径>`（落点：作者帖明示；扫描根：未知） | 未知 | AnimReplacer（GUID **待补**，见 §10） | 文件名 |
 
 说明：
 
 - 翻译包在市面上都是插件形态（dll + 文本表 + 字体），所以走 `plugins`，不设内容格式。
-- 装前静态校验：bundle 看文件头（`UnityFS`、版本 8、revision `2022.3.62f2` 或 `2022.3.62f2c1`、size 字段 = 文件大小）；JSON 必须可解析；`stageType` 跨包去重；同名文件 / 目录跨包去重。
+- 装前静态检查分两档（#3 定案 A5；已写进 §6 的错误 / 警告清单）：**错误** = 内容文件类型不在下方白名单里、bundle 文件头不是 `UnityFS`、`icon.png` 不是 PNG 或无法解码、内容 JSON 不可解析；**警告** = bundle 的版本或修订号与本机不符（本机 `2022.3.62f2`，另有 `2022.3.62f2c1` 的写法；版本应为 8，size 字段 = 文件大小）、`icon.png` 尺寸不是 256×256。`stageType` 跨包去重、同名文件 / 目录跨包去重不是单包校验，是启动器部署前的冲突检查（#16 规则 5、6）。
+
+**文件类型白名单（v1）**——「内容文件类型不在 §4 清单 = 错误」里的那份清单。规范表与校验器必须一致：本表以校验器现行清单为准（`.agents/skills/sfm2-mod-kit/scripts/packutil.py` 里的 `FORMATS[].exts` 与 `PLUGIN_DIR_EXTS`），已确认（#3 负责人定案，2026-12-08）。在清单内即可，清单外 = 错误（§6 错误第 8 条）；任务 v2 的资源子目录、音频的具体格式都按本表算；要新增类型走对照表小版本更新（见下一条）。
+
+| 位置 | 允许的文件后缀 |
+| --- | --- |
+| 包根 | `mod.json`、`README.md`、`icon.png`；另允许 CREDITS / LICENSE 文本（`.md` / `.txt`） |
+| `plugins/` 下 | `.dll` 及随行文件：`.json`、`.bundle`、`.md`、`.txt`、`.ttf`、`.otf`、`.png`、`.jpg`、`.jpeg`、`.xml`、`.cfg`、`.config`、`.toml`、`.csv`、`.wav`、`.ogg`、`.mp3`。**`.bytes` 不在清单里**：来路不明的二进制，出现即错误（校验器已同步去掉并加用例：#19 阶段 1d，用例 `filetype-bytes-not-allowed`；同轮修正 `.toml` 缺点号的笔误，用例 `ok-plugin-toml`） |
+| `custom-missions-v1` | `.json` |
+| `custom-missions-v2` | `.code`、`.json`、`.png`、`.jpg`、`.jpeg`、`.txt`、`.ttf`、`.otf`、`.wav`、`.ogg`、`.mp3`（资源子目录里的文件同样只认这些后缀） |
+| `sfmpoc-map` | `.json`、`.bundle`、`.png`、`.jpg`、`.jpeg` |
+| `customstage` | `.json`、`.bundle`、`.png`、`.jpg`、`.jpeg`、`.txt` |
+| `cosplay-part` | `.json`、`.glb` |
+| `cosplay-material` | `.json`、`.png` |
+| `texture-replacer` | `.png` |
+| `more-actions` | `.json`、`.bundle`、`.wav`、`.ogg`、`.mp3`、`.png` |
+| `anim-replacer` | 无后缀的 `animbundle` 文件（没有后缀清单，按文件名判） |
 - 新增一种格式 = 对照表小版本更新，不改 `schemaVersion`。v1 不设「自定义格式」逃生口。
 
 ## 5. 部署规则（链接部署）
 
 - mod 包只存放在启动器的 **mod 库**（项目安装位置下的目录）。游戏副本里只出现**链接**，不出现副本：
   - 包内 `plugins/` → `<副本>/BepInEx/plugins/<id>`：一条目录联接（junction）。
+  - **占位（等 #10 进游戏，#3 定案 A9）**：MoreActions 的扫描根若证实是「自身程序集所在目录的父级」，而它的 dll 又比别的包深一层（原型副本里在 `BepInEx/plugins/local.sfm.moreactions/SFMMoreActions/`），那么「一条目录联接」会让它看不到别的包的 `Actions/`；届时本条改为「按 `plugins/` 下顶层目录逐个联接」。验证方法：进游戏看日志里的 `ACTION_BUNDLES_DISCOVERED`（docs/research/host-content-scan-roots.md）或 `MORE_ACTIONS_READY version= packs=` / `ACTION_BUNDLES_READY actions=`（docs/research/map-loader-packages.md）——两处 DLL 字符串不一样，以进游戏的实际日志为准，看动作包数有没有把别的包的 `Actions/` 算进去。改动只涉及本条与 §4 的 `more-actions` 行，`mod.json` 字段不变。
   - 每个 `content` 条目 → 该格式的落点：目录条目用目录联接，单文件条目用文件符号链接（`more-actions` 除外，它随 `plugins/` 的联接一起进去）。落点的上级目录不存在时（如 `SfmPoC/Maps/`）由启动器创建并登记为自己所有。
 - **停用 / 卸载 = 删除链接**。链接指向的内容永不删除、永不改写；config、存档、进度一概不动。对 `saveRisk: true` 的 mod 停用或卸载前弹确认。
 - **所有权**：启动器记录自己创建的每一条链接。落点位置已有「不是自己创建的链接」的东西（原版文件、手放的旧插件、别的工具建的链接）→ 拒绝部署并报告，绝不覆盖。
 - **允许写入的根只有三个**：`BepInEx/plugins/`、`CustomMissions/`、`CustomMissions2/`；对照表以外的路径一律拒绝。
-- **特权**：目录联接不需要管理员权限；文件符号链接需要管理员或 Windows「开发者模式」。启动器首次部署时检测，不具备时明确提示，不退回到拷贝。
+- **特权**：目录联接不需要管理员权限；文件符号链接需要管理员或 Windows「开发者模式」。启动器首次部署时检测，不具备时明确提示，不退回到拷贝。用户运行时的特权从哪来（开开发者模式 / 以管理员运行 / 改用硬链接）待用户拍板，见 docs/specs/launcher-requirements-v1.md §4.1。
 - 落点＝根类别＋固定子路径；固定子路径的末级目录名是宿主硬编码常量，启动器不可改名，只能在常量路径下为每个 mod 建下一级联接。
 - 共享平铺目录（ModImages：texture-replacer 包根下的平铺 PNG）的联接方式未定，见 §10。
 - **已实测**：BepInEx 6 递归扫描 `BepInEx/plugins`，穿过目录联接正常加载插件（票 #5）。内容落点的链接读取由启动器原型（#10）实测。
 
 ## 6. 校验规则
 
+谁校验什么（#3 定案 B7、B8；两份校验器 = skill 校验器（Python）与启动器（C#））：
+
+- **清单层**：JSON Schema（`schemas/mod-json/v1.schema.json`，两边共享同一份）＋ 本节的条款。Schema 之外约 42 条业务规则（路径存在性、GUID / 版本与 DLL 对应、依赖环、64KB、重复项……）两边各写一份，用例集（`schemas/mod-json/cases/`，103 条，条数以该目录 README.md 为准）共用。
+- **文件层**：路径、文件类型白名单（§4）、bundle 文件头、`icon.png`——两边都查。
+- **内容内部规则**（某种内容格式自己的字段规则，如任务 v1）：只由 skill 校验器查，启动器不查。以后能写成 JSON Schema 的整理到 `schemas/content/` 两边共用（v2 工作项）。
+- 启动器调 Schema 库之前先做三项预检：严格 UTF-8 解码、拒绝 BOM、拒绝重复键。两个引擎对同一份 Schema、101 个用例的纯 Schema 判定 98 条一致，3 条差异全在这三项上；补了预检两边才一致，「共享同一份 Schema」才成立（docs/research/probe-jsonschema-net.md）。
+- 三档里的「提示」只用于启动器的依赖与冲突检查（docs/specs/launcher-requirements-v1.md M5）；本节只有错误与警告两档。
+
 **错误**（拒绝导入 / 部署）：
 
-1. JSON 语法错误；非 UTF-8 或带 BOM；超过 64KB。
-2. 缺必填字段；字段类型或取值非法（枚举、语言代码、版本号、路径）。
-3. `primaryTag` 不在 `tags` 里；数组里有重复项。
+1. JSON 语法错误（含重复键）；非 UTF-8 或带 BOM；超过 64KB。
+2. 缺必填字段；字段类型或取值非法（枚举、语言代码、版本号、路径）；`content[].path` 在 `plugins/` 下（唯一例外 `more-actions`）——启动器原型对这一条只给了警告，正式实现按错误处理（#3 定案 A3）。
+3. `primaryTag` 不在 `tags` 里；数组里有重复项（哪些数组见 §3 末尾的「数组不重复」）。
 4. `plugins` 与 `content` 都为空。
 5. `plugins[].path` 指不到 dll；从 dll 读出的 GUID / 版本与声明不符；`content[].path` 在包里不存在。
 6. 依赖成环；`depends` 指向不存在且未被管理的插件（行为见 #16 与 #6 补充决定：拒绝本次操作，启用集合不变；单包自身 depends 成环拒绝导入）。
 7. `depends` 未覆盖插件 DLL 中 `BepInDependency` 声明的全部硬依赖，或版本范围不含其最低版本——**以 DLL 为准**（#6 补充决定）；软依赖不强制。导入向导从 DLL 元数据生成 depends。
+8. 内容文件类型不在 §4 的白名单里；bundle 文件头不是 `UnityFS`；`icon.png` 不是 PNG 或无法解码；内容 JSON 不可解析（#3 定案 A5）。
 
 **警告**（可继续）：
 
 1. 未知字段（保留不丢）。
-2. `name` 缺界面语言；`gameVersions` 不含本机版本。
-3. 声明了内容格式但宿主加载器不在已启用列表里（由 #16 定行为）。
+2. `name` 缺界面语言；`name` 任一条超过 64 字（建议值，硬上限 500）；`gameVersions` 不含本机版本（本机版本取不到时不比对）。
+3. 声明了内容格式但 `depends` 没有显式写宿主加载器（写不写都不会漏检，显式写只是建议；#3 定案 A6）。
+4. `plugins[].path` 指向的目录里有多个插件 DLL，或有未在 `plugins` 里声明的插件 DLL（任一 DLL 的 GUID / 版本与声明一致即通过；#3 定案 A7）。
+5. bundle 的版本或修订号与本机不符；`icon.png` 尺寸不是 256×256（#3 定案 A5）。
+
+「声明了内容格式但宿主加载器没启用」不是校验器的警告，是启动器的依赖检查：不部署、标「无法生效」（#16 规则 1、2）。
 
 通用：启动器从不改写 `mod.json`；用户设置、启用状态存在启动器自己的库里。
 
@@ -113,7 +149,8 @@
 - `version` 是范围：比较符写法（`>=1.7.1 <2.0.0`），支持 `^`、`~`、通配符，语义与 BepInEx 6 的 SemVer Range 相同；**裸版本 = 精确匹配**（BepInEx 6 的规则，v5 曾是 ≥）；省略 = 任意版本。
 - 全部是硬依赖。不设可选依赖——要捆绑就放进同一个包（例：自行车 + MoreActions）。
 - 不设 loadBefore / loadAfter / priority：插件顺序由 BepInEx 按插件自己的 `[BepInDependency]` 决定；内容包没有顺序概念。
-- 声明了某种内容格式 = 自动硬依赖该格式的宿主加载器，不必再写进 `depends`。
+- 声明了某种内容格式 = 自动硬依赖该格式的宿主加载器，不必再写进 `depends`；显式写进去只是建议（写法示例见 `examples/mission-pack/README.md`），没写时校验器出警告、不拦截（#3 定案 A6）。
+- `conflicts` 只认插件 GUID，内容包之间不能用它声明冲突。v1 不扩展（#3 定案 A8）：内容层的冲突靠落点重复、`stageType` 跨包去重、启动器内置规则表兜底（#16 规则 5、6、8）。
 - 检测流程与冲突时的行为 → 票 #16。BepInEx 6 的实际判定链（同 GUID 取最高版本；硬依赖缺失或版本不符 → 跳过该插件；成环 → 本轮全部插件不加载）见 `docs/research/bepinex6-plugin-loading-facts.md`。
 
 ## 8. 与旧项目 mod.json v1 的异同
@@ -135,9 +172,24 @@
 
 ## 10. 尚未定案 / 留给下游
 
-- 已回填（2026-12-08 落点核实，见 `docs/research/map-loader-packages.md` 末尾补充节）：`sfmpoc-map` 落点、`more-actions` 结构、`customstage` 的 id ≥ 16、`anim-replacer` 落点。仍未定：`anim-replacer` 的宿主 GUID（没找到一手来源）→ 由 #16 定「GUID 未知时的识别方式」。
-- 内容落点用链接读取是否被各加载器接受 → 启动器原型（#10）实测。
-- 导入向导 → #6；依赖检测算法与冲突行为 → #16；skill 如何保证产出合规 → #18。
-- 共享平铺目录（ModImages：texture-replacer 平铺 PNG）的联接方式：逐文件链接，还是依赖加载器支持子目录（未验证）→ 由 #6 定、#10 原型实测。
-- SfmPoC 是否硬拼 `SfmPoC` 路径段、MoreActions 是否递归扫描：仅有 DLL 字符串证据，待运行时确认。
-- 示例 `examples/mission-pack/` 是结构示例，进游戏验证在 skill 原型（#19）做。
+已定的指针（2026-12-08 汇编时更新）：
+
+- 导入向导 → 已定进 v1（#6 需求 M2，见 §9）。
+- 依赖检测算法与冲突行为 → 已定（#16：规则表 11 条 + 检测流程；成环与「以 DLL 为准」两条补充决定来自 #6，已写入 §6）。
+- skill 如何保证产出合规 → 已定（#18、#8：离线校验 0 错误才算生成完成，见 docs/specs/skill-toolchain-v1.md §5、§7）。
+- 落点与结构核实记录：docs/research/map-loader-packages.md 末尾「补充（2026-12-08 落点核实）」（`sfmpoc-map` 落点、`more-actions` 结构、`customstage` 的 id ≥ 16、`anim-replacer` 落点）。
+- `anim-replacer` 的宿主 GUID 仍没有一手来源；识别方式已定（#16）：规则表按 DLL 文件名匹配。
+- 扫描根（#21，docs/research/host-content-scan-roots.md）：三类——plugins 根 / 游戏根 / 宿主插件自身目录的父级（只有 MoreActions）；SfmPoC 的扫描根是 plugins 根，不随 DLL 位移（更正了此前「相对自身 DLL」的说法）。
+
+尚未定案：
+
+| 项 | 等谁 / 等什么证据 | 会影响的条款 |
+| --- | --- | --- |
+| MoreActions 的扫描根与联接粒度（#3 定案 A9） | #10 进游戏看 MoreActions 的发现行（`ACTION_BUNDLES_DISCOVERED` / `ACTION_BUNDLES_READY`，见 §5） | §5「包内 `plugins/` → 一条目录联接」可能改为「按顶层目录逐个联接」；§4 `more-actions` 行的落点说明 |
+| 内容落点用链接读取是否被各加载器接受 | #10 进游戏（SfmPoC、SFM_CustomStage、Cosplay Loader；Custom Missions v1 经文件符号链接） | §4 各行「联接粒度：待实测」；通过前内容包只导入 + 校验、不部署（#14、#6 S3） |
+| 共享平铺目录（ModImages）与共享目录（ModCosplays、ModMaterials）的联接方式 | #10 实测 Texture Replacer / Cosplay Loader 是否扫子目录 | §4 三行的「联接粒度」；启动器需求 S2：通过 → 目录联接 `ModImages/<包id>/`，不通过 → 逐文件符号链接 |
+| MoreActions 是否递归扫描、运行时实际根路径、Texture Replacer `Select/` 层级 | #10 进游戏日志 | §4 对应行 |
+| 内容包之间用 `conflicts` 声明冲突（现只认插件 GUID） | v1 不扩展（#3 定案 A8）；要不要按「内容格式 + name」声明，留给建设地图按实际样本评估 | §7、§4「冲突键」列；现由 #16 规则 5、6 与内置规则表兜底 |
+| 单文件内容条目的特权来源（文件符号链接需要管理员或开发者模式） | 用户拍板（#3 B1；见 docs/specs/launcher-requirements-v1.md §4.1） | §5「特权」一条；「不回退拷贝」不变 |
+
+- 示例 `examples/mission-pack/` 是结构示例，坐标是占位值；进游戏验证在 skill 原型（#19）做。

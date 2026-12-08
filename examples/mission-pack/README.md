@@ -21,4 +21,4 @@ mission-pack/
 
 ## 任务文件本身
 
-字段来自插件自带的 `CustomMissions/readme.txt`：`zones`（区域，这里是覆盖整个 Park 舞台的大球）+ `checkpoints`（检查点：在区域内满足条件持续 10 秒）。`HeartRate>=1` 是一个几乎恒成立的条件，用来表达「站够时间即可」。坐标与条件是否合适，以进游戏（F9 调试）为准。
+字段来自插件自带的 `CustomMissions/readme.txt`：`zones`（区域，这里是覆盖整个 Park 舞台的大球）+ `checkpoints`（检查点：在区域内满足条件持续 10 秒）。`HeartRate>=1` 是一个几乎恒成立的条件，用来表达「站够时间即可」。坐标与条件是否合适，以进游戏（F9 调试）为准。示例里的坐标是占位值，校验器会出占位坐标警告（`W_COORD_PLACEHOLDER`）。

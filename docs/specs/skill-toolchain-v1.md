@@ -1,13 +1,16 @@
 # skill 工具链规范 v1（票 #8）
 
-- **状态**：已定稿（票 [#8](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/8)，2026-12-08，用户「全部按推荐」+ Q15 修订）。决策以该票结论评论为事实来源。
-- **上游**：[docs/specs/mod-json-v1.md](mod-json-v1.md)（产物合规依据，#20）；skill 范围与内容边界（#18）；依赖与冲突规则（#16）；启动器需求（#6，含补充决定）；启动器技术栈（#12，决策记录 docs/adr/0001-launcher-stack.md）。
-- **下游**：skill 原型（#19）、启动器校验器（#10）、规格汇编（#3）。
+- **版本**：v1.0（汇编稿，票 #3）。
+- **状态**：已定稿（票 [#8](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/8)，2026-12-08，用户「全部按推荐」+ Q15 修订）；决策以该票结论评论为事实来源。#3 汇编时并入原型（#19）已经做出的东西与负责人的定案建议 C1–C6；纯配置型动作包、Blender、interop 工具、日志关键行表四项本张地图内没有可测样本，仍是尚未定案（§11）。
+- **最后核对**：2026-12-08（交叉校对记录见 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)）。
+- **依据的决策票号**：#8（本文档）、#18（skill 范围、产物与内容边界）、#20（mod.json 规范）、#16（依赖与冲突）、#6（启动器需求，含补充决定）、#12（启动器技术栈，决策记录 docs/adr/0001-launcher-stack.md）、#3（定案 B7 / B8、C1–C6）、#19（原型发现，回填 §5、§7、§10）。
+- **上游**：[docs/specs/mod-json-v1.md](mod-json-v1.md)（产物合规依据，#20）。
+- **下游**：skill 原型（#19，参考实现在 `.agents/skills/sfm2-mod-kit/`）、启动器校验器（#10）、建设地图（实现）。
 - **读者**：独立开发者本人与编码代理（skill 的直接用户）。事实依据见 `docs/research/` 下各笔记，本文不重复证据。
 
 ## 1 一句话定位
 
-skill 是一个标准 Agent Skill 包（`sfm2-mod-kit`），在用户自己的编码代理中运行：输入自然语言描述与可选素材，产出一个合规的 mod 包目录（过 `schemas/mod-json/v1.schema.json` 与 mod-json-v1 §6 校验）加一份只存本地的校验报告。启动器不内置它，产物只落在本地 mod 库，不上传、不分发。
+skill 是一个标准 Agent Skill 包（`sfm2-mod-kit`），在用户自己的编码代理中运行：输入自然语言描述与可选素材，产出一个合规的 mod 包目录（过 `schemas/mod-json/v1.schema.json` 与 mod-json-v1 §6 校验）加一份只存本地的校验报告。启动器不内置它；产物只落在用户本地的输出目录（由用户在启动器里导入 mod 库），不上传、不分发。
 
 ## 2 范围
 
@@ -16,7 +19,7 @@ skill 是一个标准 Agent Skill 包（`sfm2-mod-kit`），在用户自己的�
 | 档 | 内容类型 | 状态 | 前提 |
 | --- | --- | --- | --- |
 | 第一档 | 任务 v1（`custom-missions-v1`）、任务 v2（`custom-missions-v2`）、翻译包、贴图包 | 必做 | 不需要 Unity；可离线校验 |
-| 第一档 | 纯配置型动作包（`more-actions` 只有 `action.json`、不带 bundle） | **实验性** | #19 先实测能否生效；验证通过前 skill 只生成和校验，并在产物中注明「未验证」 |
+| 第一档 | 纯配置型动作包（`more-actions` 只有 `action.json`、不带 bundle）。注意：手头仅有的两个样本（自行车插件自带的 `Bicycle/action.json`、`BicycleSeatUse/action.json`）是该插件自己动作的调参覆盖，动作本体由它的 DLL + bundle 提供，不是独立动作包——证据只支持「MoreActions 接受只有 action.json 的描述符」，不支持「没有插件的动作包也能被发现并生效」 | **实验性** | 目前**没有可测样本**；#19 进游戏验证（在没有 DLL 的插件目录下放 `Actions/<名>/action.json`，如 `{"nativeKind":"<原版动作名>"}`，看日志是 `ACTION_BUNDLES_DISCOVERED` / `MORE_ACTIONS_READY packs=` 的计数里出现，还是 `ACTION_PACK_REJECTED file=`）；验证通过前 skill 只生成和校验，并在产物中注明「未验证」 |
 | 第二档 | 服装 descriptor + 改现成 GLB（不从零建模）；功能插件（基于参考工程生成小插件，必须过「编译 + 日志」回路） | 在同一个 skill 里预留位置，原型通过后逐个补 | 需要用户提供素材 / 本机 .NET SDK；服装档可能需要 Blender（是否必需在 #19 实测） |
 | 第三档 | 完整新地图、带 bundle 的动作包、界面 mod | 不做 | 地图只留制作流程指引；界面 mod 属第二阶段 |
 
@@ -63,16 +66,16 @@ doctor.py 自检（SKILL.md 第一步先跑）：
 | 检查项 | 哪一档需要 | 缺项行为 |
 | --- | --- | --- |
 | Python | 所有档 | 一行安装指引 |
-| jsonschema | 所有档 | 一行安装指引（`pip install jsonschema`） |
+| jsonschema | 所有档 | 一行安装指引（`pip install jsonschema`）；原型做法（#19 阶段 1b）：缺 jsonschema 时由代理在输出目录自建 venv 安装，不装全局、不改系统设置（「不自动安装」= 不装进全局或系统环境，#3 负责人定案，2026-12-08，见 §4 的原则） |
 | dotnet SDK ≥ 6 | 仅功能插件档 | 一行安装指引 |
 | BepInEx/interop 目录 | 仅功能插件档 | 提示先在已改装副本上运行一次 BepInEx |
 | Blender | 仅服装档 | 一行安装指引 |
 
-原则：缺什么给一行安装指引，**不自动安装**。
+原则：缺什么给一行安装指引，**不自动安装**——「不自动安装」指不装进全局或系统环境；允许代理在输出目录内新建虚拟环境（venv）并只往里装 jsonschema（SKILL.md 已如此做；#3 负责人定案，2026-12-08）。
 
 ## 5 校验器规范
 
-- **校验对象**：① `mod.json`（`schemas/mod-json/v1.schema.json`，draft 2020-12，本机已验证 `npx --yes ajv-cli@5` 可用）叠加 mod-json-v1 §6 条款；② 内容文件按事实卡的字段表；③ 红线机检两项——`explicitContent` 与 `saveRisk` 必填；包内只允许 mod-json-v1 §4 列出的文件类型（§6）。
+- **校验对象**：① `mod.json`（`schemas/mod-json/v1.schema.json`，draft 2020-12，本机已验证 `npx --yes ajv-cli@5` 可用）叠加 mod-json-v1 §6 条款（Schema 之外的手写规则约 42 条，与启动器各写一份）；② 内容文件按事实卡的字段表——**内容内部规则只由 skill 校验器查**；③ 红线机检两项——`explicitContent` 与 `saveRisk` 必填；包内只允许 mod-json-v1 §4「文件类型白名单」列出的文件类型。
 - **输出**（标准输出一份 JSON）：
 
 | 字段 | 含义 |
@@ -83,10 +86,11 @@ doctor.py 自检（SKILL.md 第一步先跑）：
 | `needsInGame` | 只能进游戏验证的项 |
 | `checksRun` | 本次跑过的检查清单 |
 
-- **退出码**：0（无错误）或 1。
+- **退出码**：0（无错误）/ 1（有错误）/ 2（工具自身失败：参数错误、jsonschema 不可用、报告目录落在包内等；#3 定案 C1）。2 把「工具坏了」和「包不合格」分开，自动化只看退出码就能分清。
 - **报告**：上述 JSON 加一段 Markdown 摘要，写在包目录之外的 `reports/`，包目录保持纯净。
-- **与启动器校验的关系**：共享「JSON Schema + 测试用例集」——用例集放 `schemas/mod-json/cases/`（合法、非法各一组，从现有 7 个边界用例起步）；两边的实现各写一份（skill 用 Python，启动器用 C#，见 #12），没有共享代码的约束。以后新增规则先加用例、再改实现。
+- **与启动器校验的关系**（#3 定案 B7、B8）：共享同一份 JSON Schema 与同一个用例集——用例集放 `schemas/mod-json/cases/`，从零建起，现 103 条（合法 38 / 非法 65，以该目录的 README.md 为准；#19 阶段 1d 新增 `filetype-bytes-not-allowed`、`ok-plugin-toml` 两条）；改一条规则前先加用例、再改实现。Schema 之外每个实现各写一份手写规则（约 42 条；C# / Python 两份实现在纯 Schema 层对 101 条用例 98 条结论一致，3 条差异全在解析层，见 docs/research/probe-jsonschema-net.md）。解析层要求两边相同：严格 UTF-8 解码、拒绝 BOM、拒绝重复键。没有共享代码的约束（skill 用 Python，启动器用 C#，#12）。
 - skill 产出的 mod.json 必须同时过 Schema 与 mod-json-v1 §6 条款校验；0 错误才算「生成完成」。
+- 用词对应「检查结果三档」的前两档：`errors` = 错误，`warnings` = 警告。校验器没有「提示」档；`needsInGame` 不是错误也不是警告。
 
 ## 6 生成约定
 
@@ -109,7 +113,19 @@ doctor.py 自检（SKILL.md 第一步先跑）：
 | 4 游戏内触发 | 用户 | — | 玩到触发点后退出游戏 | — |
 | 5 日志判读 | skill | 本次 `BepInEx/LogOutput.log` | 按「每种内容类型的关键行表」判读并写进校验报告；判读不了的列入 `needsInGame`，由用户口头确认 | — |
 
-skill 自己不启动游戏。**「每种内容类型的关键行表」此处只留占位**：内容由 #19 原型期逐格式实测后回填（表格式：格式代码 / 日志关键行 / 判读结论）。
+skill 自己不启动游戏。
+
+**「每种内容类型的关键行表」仍是占位**（#3 提前开工说明：等 #19 进游戏验证后回填）。现状（2026-12-08）：原型里已有 `references/log-lines.json`（30 条模式），其中标「已验证」的 7 条全部来自同一份真实 `LogOutput.log` 的抽样——BepInEx 自身 2 条（Chainloader initialized / startup complete）、Custom Missions 1.x 3 条（宿主被加载、Found N files、逐个列出任务文件）、Custom Missions v2 2 条（宿主被加载、Load Font）；其余 23 条（各格式的失败特征行、v2 的项目加载行、其它宿主的加载行）都是推测，一条真实样本都没见过。
+
+| 格式代码 | 日志关键行 | 判读结论 | 状态 |
+| --- | --- | --- | --- |
+| custom-missions-v1（成功） | `Loading [Custom Missions <版本>]`；`CustomMissions\<文件>.json`（逐个列出被读取的任务文件） | 宿主被加载、本包的任务文件被读到 | 已有一份真实日志；等 #19 进游戏复验 |
+| custom-missions-v1（失败） | 宿主或 .json 相关的 Error / Fatal 行 | 任务没被读到或条件不成立 | 等真实日志 |
+| custom-missions-v2 | `Loading [Custom Missions v2 <版本>]`（已验证）；项目加载行（推测） | v2 读到本包项目 | 等真实日志 |
+| more-actions | `MORE_ACTIONS_READY version= packs=`、`ACTION_BUNDLES_READY actions=`（DLL 字符串，未实测） | 动作包被发现 | 等进游戏 |
+| translation / texture-replacer / cosplay-* / sfmpoc-map / customstage / anim-replacer | 宿主加载行、报错行（推测） | 宿主被加载 / 本包内容被读到 | 等进游戏 |
+
+日志判读脚本的原型形态（`judge_log.py`：结论 `pass` / `fail` / `undetermined`，退出码 0 / 1 / 2）尚未定案，见 §11。
 
 ## 8 知识库（references/）
 
@@ -144,19 +160,25 @@ skill 自己不启动游戏。**「每种内容类型的关键行表」此处只
 
 仓库的 `examples/` 只作文档示例，skill 不依赖它。
 
-## 10 留给下游
+## 10 与下游的衔接（2026-12-08 现状）
 
-- **#19 skill 原型**：实测无 bundle 的 `action.json` 能否生效（决定纯配置型动作包是否摘掉「实验性」）；Blender 是否必需；interop 临时索引工具的形态；回填 §7 的「每种内容类型的关键行表」；3 个描述的成败与失败点清单。
-- **#10 启动器原型**：启动器一侧的校验器（C# 实现）与 `schemas/mod-json/cases/` 用例集对齐。
-- **#3 规格汇编**：把本文档与 mod-json-v1、launcher-requirements-v1 交叉校对。
+- **#19 skill 原型 → 进行中，参考实现在 `.agents/skills/sfm2-mod-kit/`**：已交出 doctor.py、校验器 0.2.1（#19 阶段 1d 起）、用例集测试脚本、日志判读脚本、任务 v1 生成器、部署命令打印脚本与各格式的事实卡 / 说明；3 个盲测任务包都生成成功（2–4 分钟）。还没做的：进游戏验证与 §7 的回填、纯配置型动作包能否生效、Blender 是否必需、interop 临时索引工具的形态。
+- **#10 启动器原型 → 进行中**：启动器一侧的 C# 校验器已与用例集交叉核对一次——方向一致 65 条；真分歧 2 条（`content[].path` 在 `plugins/` 下原型只警告；`authors` 重复与否规范自身含糊），两处已在 #3 定案并写进 mod-json-v1 §6；不可比 8 条（假 DLL 只有文件头，读不出元数据）改用真实编译的最小 DLL 夹具；启动器未查 26 条全是内容内部规则，按 B7 留给 skill。
+- **#3 规格汇编 → 本文档已汇编**；校对记录见 docs/specs/crosscheck-v1.md。
+- **建设地图** → 事实卡、校验器、模板以原型为基础继续建，不另起炉灶。
 
 ## 11 尚未定案
 
-以下条目决策评论未覆盖，本文不预设结论：
+以下条目本张规格地图内没有可测样本或没有决策，本文不预设结论：
 
-- 纯配置型动作包能否在游戏里生效 → #19 实测；通过前保持「实验性」标注。
-- 服装档是否真的离不开 Blender → #19 实测。
-- interop 临时索引工具的具体形态 → #19 实测。
-- 「每种内容类型的关键行表」的内容 → #19 实测后回填 §7。
-- Claude Code 侧 `.claude/skills/` 用拷贝还是目录联接的维护方式 → 未定，由使用者选择。
-- 校验器错误码的具体清单 → 随 #19 原型建立，本文只定结构（稳定错误码 + 严重度 + 路径 + 中文说明）。
+| 项 | 现状 | 等谁 / 等什么证据 | 落在哪 |
+| --- | --- | --- | --- |
+| 纯配置型动作包能否在游戏里生效 | 标「实验性」；**没有可测样本**——仅有的两个样本是自行车插件自带动作的调参覆盖（docs/research/map-loader-packages.md:186「纯配置型动作包成立」的推断偏强，见 docs/specs/crosscheck-v1.md N-04）；验证通过前 skill 只生成和校验，并注明未验证 | #19 进游戏：在没有 DLL 的插件目录下放 `Actions/<名>/action.json`（如 `{"nativeKind":"<原版动作名>"}`），看日志出现 `ACTION_BUNDLES_DISCOVERED` / `MORE_ACTIONS_READY packs=` 的计数，还是 `ACTION_PACK_REJECTED file=` | §2 第一档 |
+| 服装档是否真的离不开 Blender | 写「可能需要」 | #19 实测 | §2 第二档、§4 |
+| interop 临时索引工具的具体形态 | 只定了「运行时从本机 interop 生成临时索引，不进仓库」 | #19 实测 | §8 |
+| 「每种内容类型的关键行表」的内容 | 占位；原型 `log-lines.json` 30 条里 23 条是推测 | #19 进游戏验证 | §7 |
+| 日志判读脚本的结论与退出码（`undetermined`、退出码 2） | 原型做法 | 负责人（规范未定） | §7 |
+| 用例集断言用「必须包含」还是「恰好相等」 | **已定（2026-12-08）**：v1 保持「必须包含」（少发会红，多发不会） | 「恰好相等」交给建设地图，前提：测试脚本固定 `SFM2_GAME_DIR`、`SFM2_GAME_VERSION` 等环境变量 | §5 |
+| 缺 jsonschema 时由代理在输出目录自建 venv | **已定（2026-12-08）**：允许；「不自动安装」= 不装进全局或系统环境，§4 已按此改写 | — | §4 |
+| Claude Code 侧 `.claude/skills/` 用拷贝还是目录联接 | 未定，由使用者选择 | 使用者 | §3 |
+| 校验器错误码的具体清单 | 随 #19 原型建立，现见 `.agents/skills/sfm2-mod-kit/references/error-codes.md` | #19 | §5 |

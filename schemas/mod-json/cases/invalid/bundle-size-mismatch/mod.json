@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.case",
+  "version": "0.1.0",
+  "name": {
+    "zh-CN": "用例包",
+    "en": "Case Pack"
+  },
+  "description": {
+    "en": "validator test case"
+  },
+  "authors": [
+    "cases"
+  ],
+  "license": "MIT",
+  "tags": [
+    "map"
+  ],
+  "primaryTag": "map",
+  "explicitContent": false,
+  "languages": [
+    "zh-CN"
+  ],
+  "saveRisk": true,
+  "gameVersions": [
+    "1.1.3"
+  ],
+  "depends": [
+    {
+      "guid": "com.sfm.poc"
+    }
+  ],
+  "conflicts": [],
+  "plugins": [],
+  "content": [
+    {
+      "type": "map",
+      "format": "sfmpoc-map",
+      "path": "maps/test",
+      "name": "test"
+    }
+  ]
+}

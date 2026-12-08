@@ -6,6 +6,8 @@
 - 同一问题在不同级别出现时保持同名，只换前缀（如 `W_DEP_EXTERNAL` / `N_DEP_EXTERNAL`）。
 - 退出码：`validate_mod.py` 0 = ok，1 = 有错误，2 = 工具自身失败（参数错、报告目录在包内、jsonschema 缺失、schema 读不到）。
 
+**登记规则（#3 负责人定案 L15）**：`validate_mod.py` / `mission_v1.py` / `judge_log.py` 会发出的每一个码都必须列在本表里（码名、档位、触发条件、修法；一码一行，同族可以并在一格、用 `/` 分开）；加新码先补这张表再改实现，删码同步删表。`scripts/test_cases.py` 每次运行都机检这两头：脚本会发、表里没登记 → 红；表里有、脚本不发 → 红。
+
 ## 看到某个码时怎么修（按区域）
 
 ### MANIFEST —— mod.json 文件本身
@@ -20,6 +22,9 @@
 | E_MANIFEST_DUPLICATE | 错误 | 数组里有重复项（authors / tags / languages / gameVersions / depends，§6.3） | 去重；语言代码按大小写不敏感比较 |
 | E_MANIFEST_NAME_LENGTH | 错误 | name 的某个语言超过 64 字符（§3） | 缩短；每个语言单独算 |
 | W_MANIFEST_UNKNOWN_FIELD | 警告 | mod.json 里有规范没列的字段（§6：保留不报错） | 确认不是拼写错误，否则删掉 |
+| W_NAME_LANG_MISSING | 警告 | name 里既没有 zh-CN 也没有 en（§6 警告第 2 条：缺界面语言，显示时会退回别的语言） | 给 zh-CN 与 en 各写一个 name |
+| W_LANG_CASE | 警告 | languages 里的语言码不是规范写法（§3：比较不分大小写，规范写法是地区码大写，如 `zh-CN`）；message 里给出规范形式 | 改成 message 里的规范写法 |
+| W_GAMEVERSIONS_LACKS_LOCAL | 警告 | gameVersions 不含本机游戏版本（§6 警告第 2 条；本机版本取不到时不比对；本机版本来自 `--game-version` / 环境变量，默认 1.1.3） | 确认这个包支持的本机版本并写进 gameVersions |
 
 ### SCHEMA / TAG / EMPTY / REDLINE —— JSON Schema 与 §6 条款
 | 码 | 级别 | 含义 | 怎么修 |
@@ -46,7 +51,7 @@
 | W_DEP_EXTERNAL | 警告 | depends 指向一个不在本包里的插件（需用户确认已装） | 确认宿主插件已装，或把插件打进本包 |
 | W_DEP_HOST_NOT_DECLARED | 警告 | 声明了内容格式但 depends 没写该格式的宿主插件 | 建议显式写上，便于启动器检查 |
 | N_DEP_EXTERNAL | 进游戏 | 外部依赖是否真的装了，离线查不到 | 用户确认 BepInEx/plugins 里有它 |
-| W_PLUGIN_HARD_DEP_HEURISTIC | 警告 | DLL 字节里出现某个已知插件的 GUID 但 depends 没写（启发式） | 核对后补进 depends |
+| W_PLUGIN_HARD_DEP_HEURISTIC | 警告 | DLL 字节里出现**别的**已知插件的 GUID（宿主插件，或本包里的另一个插件；不含它自己的 GUID）但 depends 没写（启发式，纯 Python 分不清硬 / 软依赖：硬依赖会报，软依赖 `[BepInDependency(guid, SoftDependency)]` 也会报——软依赖启动器不强制写 depends，两边都只给警告；正向用例 `valid/warn-plugin-hard-dep-heuristic`） | 硬依赖：补进 depends；软依赖（不需要对方先加载）可以不写，保留这条警告并向用户说明 |
 
 ### PLUGIN —— plugins 条目（§6.5、§6.7）
 | 码 | 级别 | 含义 | 怎么修 |
@@ -69,7 +74,6 @@
 | E_CONTENT_CONFLICT_KEY | 错误 | 同包两条内容落到同一个位置 / sfmpoc-map stageType 重复 | 改名或去重 |
 | E_CONTENT_JSON / E_CONTENT_ENCODING | 错误 | 内容里的 JSON 解析失败 / 不是 UTF-8 | 修文件 |
 | W_CONTENT_NAME_DIFFERS | 警告 | content.name 与文件名/目录名不同（任务 v1 习惯上同名） | 建议改成同名，便于排查 |
-| W_CONTENT_TYPE_NOT_IN_TAGS | 警告 | 内容的 type 对应的标签不在 tags 里 | 补标签 |
 | W_CONTENT_HOST_GUID_UNKNOWN | 警告 | anim-replacer 的宿主 GUID 规范尚未给出 | 在 README 写明依赖 AnimReplacer |
 | W_MISSION_V1_V2_BOTH | 警告 | 同一个包里同时有 v1 与 v2 任务（两个插件互斥） | 拆成两个包，或只留一种 |
 | N_CONTENT_HOST | 进游戏 | 宿主插件是否已装、已启用 | 用户确认 |
@@ -82,7 +86,8 @@
 | E_FILETYPE_NOT_ALLOWED | 错误 | 包里有 §4 未列出的文件类型（红线三机检：只用列出的类型） | 删掉或移出包 |
 | W_FILETYPE_SYSTEM_JUNK | 警告 | Thumbs.db / .DS_Store / desktop.ini 之类 | 删掉 |
 | W_PACK_UNREFERENCED_FILE | 警告 | 包里有没被 mod.json 引用的文件 | 补 content/plugins 条目，或删掉 |
-| E_BUNDLE_HEADER | 错误 | bundle 文件头不是 UnityFS / 版本 8 / 2022.3.62f2(.c1) / 大小字段不符（§4 静态检查） | 用正确版本重新打包 |
+| E_BUNDLE_HEADER | 错误 | bundle 文件头签名不是 `UnityFS`，或头部 size 字段 ≠ 文件实际大小；头解析不了也按错误档报（负责人定案）；size 与版本 / 修订号同时不符时只报这一条错误、不再叠 `W_BUNDLE_HEADER_MISMATCH`（负责人定案）；§4 静态检查，#3 定案 L13 | 用 UnityFS 格式重新打包；不要手工拼接或截断 bundle |
+| W_BUNDLE_HEADER_MISMATCH | 警告 | 签名是 `UnityFS`、size 字段正确，但格式版本 ≠ 8，或引擎修订不在已验证列表（2022.3.62f2 / 2022.3.62f2c1）；#3 定案 L13 | 未在该版本上实测：进游戏确认能加载；不能就用 Unity 2022.3.62f2 重新打包 |
 | E_ICON_INVALID | 错误 | icon.png 不是合法 PNG | 换文件 |
 | W_ICON_SIZE | 警告 | icon.png 不是 256×256 | 缩放 |
 

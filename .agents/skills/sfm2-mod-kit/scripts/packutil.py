@@ -12,7 +12,7 @@ import json
 import os
 from typing import Any
 
-SKILL_VERSION = "0.2.1"
+SKILL_VERSION = "0.2.3"
 MAX_MANIFEST_BYTES = 64 * 1024  # mod-json-v1 §6：mod.json 超过 64KB 为错误
 NAME_MAX_CHARS = 64             # mod-json-v1 §3：name 每个语言 1–64 字符
 KNOWN_GAME_VERSION = "1.1.3"    # 本规范适用的游戏版本（仅用于提示，不是硬规则）
@@ -101,7 +101,7 @@ MANIFEST_KNOWN_KEYS = [
 ROOT_FILES = {"mod.json", "README.md", "icon.png"}
 PLUGIN_DIR_EXTS = [
     ".dll", ".json", ".bundle", ".md", ".txt", ".ttf", ".otf", ".png", ".jpg", ".jpeg",
-    ".xml", ".cfg", ".config", ".toml", ".csv", ".wav", ".ogg", ".mp3",
+    ".xml", ".cfg", ".config", ".toml", ".csv", ".wav", ".ogg", ".mp3", ".pdb",
 ]
 BUNDLE_REVISIONS = {"2022.3.62f2", "2022.3.62f2c1"}  # mod-json-v1 §4 静态检查
 SYSTEM_JUNK = {"thumbs.db", ".ds_store", "desktop.ini"}
@@ -173,8 +173,12 @@ def read_json_strict(path: str, max_bytes: int | None = None) -> tuple[Any | Non
     return value, []
 
 
-def check_bundle_header(path: str) -> tuple[bool, str]:
-    """按 mod-json-v1 §4 检查 UnityFS bundle 头：签名、格式版本 8、引擎修订、size 字段 = 文件大小。
+def check_bundle_header(path: str) -> tuple[str, str]:
+    """按 mod-json-v1 §4 检查 UnityFS bundle 头，分两档（#3 负责人定案 L13）。返回 (档位, 说明)，档位三种：
+
+    - "ok"：签名是 UnityFS、格式版本 8、引擎修订在 BUNDLE_REVISIONS、size 字段 = 文件大小
+    - "mismatch"：签名是 UnityFS、size 字段正确，但格式版本 ≠ 8 或修订不在已知列表（调用方发 W_BUNDLE_HEADER_MISMATCH）
+    - "bad"：签名不是 UnityFS、头解析不了、或 size 字段 ≠ 文件大小（调用方发 E_BUNDLE_HEADER；错误优先，不再报 mismatch）
 
     实现：按 UnityFS 公开格式解析（签名 NUL 结尾 / uint32 BE 版本 / 两个 NUL 结尾字符串 / int64 BE size）。
     未用真实 bundle 实测过，结论以注释为准。
@@ -183,7 +187,7 @@ def check_bundle_header(path: str) -> tuple[bool, str]:
     with open(path, "rb") as fh:
         head = fh.read(512)
     if not head.startswith(b"UnityFS\x00"):
-        return False, "不是 UnityFS bundle（文件头签名不是 UnityFS）"
+        return "bad", "不是 UnityFS bundle（文件头签名不是 UnityFS）"
     pos = 8
     try:
         version = int.from_bytes(head[pos:pos + 4], "big")
@@ -195,17 +199,17 @@ def check_bundle_header(path: str) -> tuple[bool, str]:
             pos = end + 1
         size_field = int.from_bytes(head[pos:pos + 8], "big", signed=True)
     except (ValueError, UnicodeDecodeError):
-        return False, "bundle 头无法解析"
+        return "bad", "bundle 头无法解析"
+    if size_field != size:
+        return "bad", f"size 字段 {size_field} ≠ 文件大小 {size}"
     problems = []
     if version != 8:
         problems.append(f"格式版本 {version} ≠ 8")
     if strings[1] not in BUNDLE_REVISIONS:
         problems.append(f"引擎修订 {strings[1]!r} 不在 {'/'.join(sorted(BUNDLE_REVISIONS))}")
-    if size_field != size:
-        problems.append(f"size 字段 {size_field} ≠ 文件大小 {size}")
     if problems:
-        return False, "；".join(problems)
-    return True, f"UnityFS v{version} {strings[1]}"
+        return "mismatch", "；".join(problems)
+    return "ok", f"UnityFS v{version} {strings[1]}"
 
 
 def file_allowed(rel_path: str, content_exts: list[str] | None, fmt_code: str | None) -> bool:

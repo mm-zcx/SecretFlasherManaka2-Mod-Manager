@@ -7,18 +7,23 @@
 
 断言内容：
   1. cases.json 与 valid/ invalid/ 目录一一对应（目录都在清单里、清单里的目录都存在且含 mod.json）。
-  2. kind=valid 的用例：ok=true，且 warnings / needsInGame 里必须出现 expect.warnings / expect.needsInGame 列出的码（允许别的项）。
+  2. kind=valid 的用例：ok=true，且 warnings / needsInGame 里必须出现 expect.warnings / expect.needsInGame 列出的码（允许别的项）；
+     expect.notWarnings / expect.notNeedsInGame（可选）列出的码则一个都不许出现（「不发」方向，钉住修过的误报）。
   3. kind=invalid 的用例：ok=false，且 errors 的码集合恰等于 expect.errors（不多不少）。
   4. 打包进 skill 的 schema 副本与仓库 schemas/mod-json/v1.schema.json 一致（仓库存在时）。
   5. 命令行方式跑 3 个代表用例（--no-cli 跳过）：退出码 0/1、stdout 是 JSON、报告写在包目录之外。
+  6. 校验器会发出的每个码（validate_mod.py / mission_v1.py / judge_log.py 里的码字面量与动态前缀）都登记在
+     references/error-codes.md，表里也没有校验器不再发的码（#3 定案 L15）。
 
 退出码：0 全部通过；1 有失败；2 工具自身错误（找不到用例、清单损坏）。
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
+import re
 import subprocess
 import sys
 sys.dont_write_bytecode = True  # 导入同目录模块时不写 __pycache__
@@ -76,6 +81,18 @@ def check_dirs(cases_dir: Path, cases: list[dict[str, Any]]) -> list[str]:
             problems.append(f"{c['dir']} 的 expect 缺 ok")
         if not exp.get("ok") and not exp.get("errors"):
             problems.append(f"{c['dir']} 预期失败却没有列 errors")
+        # 「不发」字段：只能是码列表、级别前缀要对、不能和同方向的「必须出现」列表自相矛盾
+        for key, prefix, positive in (("notWarnings", "W_", "warnings"), ("notNeedsInGame", "N_", "needsInGame")):
+            val = exp.get(key, [])
+            if not isinstance(val, list) or not all(isinstance(w, str) for w in val):
+                problems.append(f"{c['dir']} 的 expect.{key} 必须是码的数组")
+                continue
+            wrong = [w for w in val if not w.startswith(prefix)]
+            if wrong:
+                problems.append(f"{c['dir']} 的 expect.{key} 只能列 {prefix} 开头的码，实际 {wrong}")
+            clash = [w for w in val if w in exp.get(positive, [])]
+            if clash:
+                problems.append(f"{c['dir']} 的 expect.{key} 与 expect.{positive} 同时列了 {clash}")
     return problems
 
 
@@ -96,6 +113,11 @@ def judge_case(result: dict, case: dict[str, Any]) -> list[str]:
     missing_n = [n for n in exp.get("needsInGame", []) if n not in got_needs]
     if missing_n:
         problems.append(f"缺少应有的 needsInGame 条目 {missing_n}")
+    # 「不发」方向（可选）：列出的码出现任何一个都算失败——must-include 发现不了「多发」，这里补上
+    for key, got, label in (("notWarnings", got_warnings, "警告"), ("notNeedsInGame", got_needs, "needsInGame 条目")):
+        unwanted = [w for w in exp.get(key, []) if w in got]
+        if unwanted:
+            problems.append(f"出现了不该出现的{label} {unwanted}")
     return problems
 
 
@@ -132,6 +154,62 @@ def run_cli(cases_dir: Path, picks: list[dict[str, Any]]) -> list[dict[str, Any]
                 row["problems"].append(f"stdout 不是 JSON：{exc}；stdout={proc.stdout[:200]!r}")
             out.append(row)
     return out
+
+
+CODE_RE = re.compile(r"^[EWN]_[A-Z0-9]+(?:_[A-Z0-9]+)*$")  # 整串是码；以 _ 结尾的只是前缀
+FAMILY_PREFIX_RE = re.compile(r"^[EWN]_[A-Z0-9]+_$")
+EMITTERS = ("validate_mod.py", "mission_v1.py", "judge_log.py")
+
+
+def scan_emitted_codes() -> tuple[set[str], set[str]]:
+    """收集三个脚本里的码：整串就是码的字符串字面量，以及运行时拼出来的码的固定前缀（如 "E_SCHEMA_" + 名字）。"""
+    codes: set[str] = set()
+    families: set[str] = set()
+    for name in EMITTERS:
+        for node in ast.walk(ast.parse((HERE / name).read_text("utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and CODE_RE.match(node.value):
+                codes.add(node.value)
+            elif isinstance(node, ast.JoinedStr) and node.values:
+                first = node.values[0]
+                if isinstance(first, ast.Constant) and isinstance(first.value, str) and FAMILY_PREFIX_RE.match(first.value):
+                    families.add(first.value)
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+                left = node.left
+                if isinstance(left, ast.Constant) and isinstance(left.value, str) and FAMILY_PREFIX_RE.match(left.value):
+                    families.add(left.value)
+    return codes, families
+
+
+def documented_codes(doc: Path) -> set[str]:
+    """error-codes.md 各表第一列里的码；一格写了多个时用 / 分隔。"""
+    codes: set[str] = set()
+    for line in doc.read_text("utf-8").splitlines():
+        if line.startswith("|"):
+            for token in re.split(r"[/、\s]+", line.split("|")[1].replace(chr(96), " ")):
+                if CODE_RE.match(token):
+                    codes.add(token)
+    return codes
+
+
+def check_error_codes_doc() -> dict[str, Any]:
+    """#3 定案 L15：校验器会发的每个码都必须在 error-codes.md 里；表里也不能留着校验器不发的码。"""
+    doc = Path(skill_dir(), "references", "error-codes.md")
+    if not doc.is_file():
+        return {"ok": True, "note": "references/error-codes.md 不存在，跳过"}
+    codes, families = scan_emitted_codes()
+    table = documented_codes(doc)
+    undocumented = sorted(c for c in codes if c not in table)
+    emitted = set(codes)
+    for prefix in families:
+        emitted |= {c for c in table if re.fullmatch(re.escape(prefix) + r"[A-Z0-9]+", c)}
+    dead = sorted(c for c in table if c not in emitted)
+    problems = []
+    if undocumented:
+        problems.append("校验器会发、表里没登记：" + "、".join(undocumented))
+    if dead:
+        problems.append("表里有、校验器不发：" + "、".join(dead) + f"（动态前缀只认 {'、'.join(sorted(families)) or '无'}）")
+    return {"ok": not problems, "problems": problems, "emittedLiterals": len(codes), "families": sorted(families),
+            "documented": len(table)}
 
 
 def main() -> int:
@@ -171,6 +249,8 @@ def main() -> int:
             print(("PASS " if not case_problems else "FAIL ") + f"{case['kind']:7} {case['id']:36}"
                   + (("   " + "; ".join(case_problems)) if case_problems else ""))
 
+    pinned = [c for c in cases if c["expect"].get("notWarnings") or c["expect"].get("notNeedsInGame")]
+
     # schema 副本同步
     schema_sync: dict[str, Any] = {"ok": True}
     try:
@@ -184,6 +264,11 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         schema_sync = {"ok": False, "error": repr(exc)}
     if not schema_sync["ok"]:
+        failures += 1
+
+    # 错误码表登记（#3 定案 L15）
+    codes_doc = check_error_codes_doc()
+    if not codes_doc["ok"]:
         failures += 1
 
     cli_rows: list[dict[str, Any]] = []
@@ -202,7 +287,9 @@ def main() -> int:
         "valid": sum(1 for c in cases if c["kind"] == "valid"),
         "invalid": sum(1 for c in cases if c["kind"] == "invalid"),
         "failed": failures,
+        "pinnedCases": len(pinned),
         "schemaSync": schema_sync,
+        "errorCodesDoc": codes_doc,
         "cli": cli_rows,
         "cases": rows,
     }
@@ -214,6 +301,10 @@ def main() -> int:
                   + (("   " + "; ".join(r["problems"])) if r["problems"] else ""))
         print(("PASS " if schema_sync["ok"] else "FAIL ") + "schema  打包副本 == 仓库 schemas/mod-json/v1.schema.json"
               + ("" if schema_sync["ok"] else "   " + str(schema_sync)))
+        print(("PASS " if codes_doc["ok"] else "FAIL ") + f"codes    校验器会发的码都登记在 references/error-codes.md"
+              + (f"（字面量 {codes_doc.get('emittedLiterals')} 个，表内 {codes_doc.get('documented')} 个）" if codes_doc["ok"]
+                 else "   " + "; ".join(codes_doc["problems"])))
+        print(f"pins     {len(pinned)} 条用例带「不发」断言（expect.notWarnings / expect.notNeedsInGame）")
         print(f"\n{summary['total']} cases（valid {summary['valid']} / invalid {summary['invalid']}），失败 {failures}")
     return 0 if failures == 0 else 1
 

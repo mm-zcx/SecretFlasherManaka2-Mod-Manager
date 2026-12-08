@@ -385,11 +385,11 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
                 continue
             if any(rb["guid"].encode() in raw for raw in ra["raws"]) and any(ra["guid"].encode() in raw for raw in rb["raws"]):
                 errors.append(err("E_DEP_CYCLE", f"{M}#/plugins/{ra['index']}", f"插件 {ra['guid']}（{ra['path']}）与 {rb['guid']}（{rb['path']}）的 DLL 字节里互相含对方 GUID，疑似互相依赖成环"))
-    # 硬依赖启发式：DLL 字节里出现的已知 GUID 若不在 depends 里 → 警告（分不清硬/软依赖）
+    # 硬依赖启发式：DLL 字节里出现「别的」已知 GUID（宿主插件或本包其它插件；不含它自己的 GUID）且 depends 没写 → 警告（分不清硬/软依赖）
     for rec in plugin_records:
         for raw in rec["raws"]:
             for g in sorted(host_guids | set(own_guids)):
-                if g == rec["guid"] or g.encode() in raw and g not in dep_guids:
+                if g != rec["guid"] and g.encode() in raw and g not in dep_guids:
                     warnings.append(warn("W_PLUGIN_HARD_DEP_HEURISTIC", f"{M}#/plugins/{rec['index']}",
                                          f"DLL {rec['path']} 的字节里含 GUID \"{g}\" 但 depends 没写它；若是 BepInDependency 硬依赖，启动器会按 DLL 为准补上（纯 Python 分不清硬/软依赖）"))
     if plugin_records:
@@ -505,9 +505,7 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
                 for code, message in jproblems:
                     errors.append(err({"ENCODING": "E_CONTENT_ENCODING", "SIZE": "E_CONTENT_JSON"}.get(code, "E_CONTENT_JSON"), frel, message))
             if ext == ".bundle":
-                ok, message = check_bundle_header(f)
-                if not ok:
-                    errors.append(err("E_BUNDLE_HEADER", frel, f"bundle 头检查未通过：{message}（要求 UnityFS 格式版本 8、修订 {'/'.join(sorted(BUNDLE_REVISIONS))}、size = 文件大小）"))
+                check_bundle_file(f, frel, errors, warnings)
         # 任务 v1：按事实卡逐字段校验
         if fmt == "custom-missions-v1":
             checks.append("content.mission-v1")
@@ -546,11 +544,9 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
                 warnings.append(warn("W_FILETYPE_SYSTEM_JUNK", frel, "系统垃圾文件，不应进包"))
                 continue
             if not file_allowed(frel, None, None):
-                errors.append(err("E_FILETYPE_NOT_ALLOWED", frel, "plugins/ 里不允许此后缀（只允许 .dll 及插件随附的数据 / 文本 / 字体 / 音频 / bundle）"))
+                errors.append(err("E_FILETYPE_NOT_ALLOWED", frel, "plugins/ 里不允许此后缀（只允许 .dll 及插件随附的数据 / 文本 / 字体 / 音频 / bundle / 调试符号）"))
             if f.lower().endswith(".bundle"):
-                ok, message = check_bundle_header(f)
-                if not ok:
-                    errors.append(err("E_BUNDLE_HEADER", frel, f"bundle 头检查未通过：{message}"))
+                check_bundle_file(f, frel, errors, warnings)
     all_files = walk_files(pack_dir)
     for f in all_files:
         rel = rel_posix(pack_dir, f)
@@ -580,6 +576,20 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
         if not os.path.isfile(os.path.join(pack_dir, "README.md")):
             warnings.append(warn("W_REDLINE_NO_README", M, "包里有素材文件但没有 README.md；第三方素材来源无处可写（红线 4）"))
     return _finish(result, jsonschema)
+
+
+def check_bundle_file(path: str, rel: str, errors: list[Finding], warnings: list[Finding]) -> None:
+    """bundle 文件头两档判定（#3 负责人定案 L13）的统一出口：内容文件与 plugins/ 下的 bundle 都走这里。
+
+    check_bundle_header 给 "bad" → E_BUNDLE_HEADER；"mismatch" → W_BUNDLE_HEADER_MISMATCH；"ok" → 不出条目。
+    """
+    level, message = check_bundle_header(path)
+    if level == "bad":
+        errors.append(err("E_BUNDLE_HEADER", rel, f"bundle 头检查未通过：{message}（要求：签名是 UnityFS，头部 size 字段 = 文件大小）"))
+    elif level == "mismatch":
+        warnings.append(warn("W_BUNDLE_HEADER_MISMATCH", rel,
+                             f"bundle 头与已验证的版本不符：{message}（已验证：格式版本 8，修订 {'/'.join(sorted(BUNDLE_REVISIONS))}）；"
+                             "未在该版本上实测，进游戏确认能否加载，不能就用 Unity 2022.3.62f2 重新打包"))
 
 
 def _finish(result: dict[str, Any], jsonschema_module: Any) -> dict[str, Any]:

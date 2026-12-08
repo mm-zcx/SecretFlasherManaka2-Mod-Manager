@@ -1,5 +1,5 @@
 {
-  "$doc": "mod-json-v1 §6 / §4 / 红线 的用例集。每个用例一个目录（mod.json + 内容文件）。kind=valid 期望 ok=true（warnings 列出必须出现的警告码，允许另有其它警告）；warnings / needsInGame 列出必须出现的码（允许另有其它项）；kind=invalid 期望 ok=false 且 errors 恰为列出的码（不多不少）。用 .agents/skills/sfm2-mod-kit/scripts/test_cases.py 跑。",
+  "$doc": "mod-json-v1 §6 / §4 / 红线 的用例集。每个用例一个目录（mod.json + 内容文件）。kind=valid 期望 ok=true（warnings 列出必须出现的警告码，允许另有其它警告）；warnings / needsInGame 列出必须出现的码（允许另有其它项）；可选 notWarnings / notNeedsInGame 列出不许出现的码（「不发」方向）；kind=invalid 期望 ok=false 且 errors 恰为列出的码（不多不少）。用 .agents/skills/sfm2-mod-kit/scripts/test_cases.py 跑。",
   "version": 1,
   "updated": "2026-12-08",
   "cases": [
@@ -18,6 +18,15 @@
         "needsInGame": [
           "N_CONTENT_HOST",
           "N_CONTENT_PLAYTEST"
+        ],
+        "notWarnings": [
+          "W_COORD_PLACEHOLDER",
+          "W_NAME_LANG_MISSING",
+          "W_LANG_CASE"
+        ],
+        "notNeedsInGame": [
+          "N_COORD_UNTESTED",
+          "N_MISSION1_NUMERIC_BOOL"
         ]
       }
     },
@@ -33,6 +42,14 @@
         "needsInGame": [
           "N_CONTENT_HOST",
           "N_CONTENT_PLAYTEST"
+        ],
+        "notWarnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_COORD_PLACEHOLDER"
+        ],
+        "notNeedsInGame": [
+          "N_COORD_UNTESTED",
+          "N_MISSION1_NUMERIC_BOOL"
         ]
       }
     },
@@ -45,11 +62,13 @@
       "expect": {
         "ok": true,
         "errors": [],
-        "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
-        ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_UNDECLARED_DLL",
+          "W_PACK_UNREFERENCED_FILE"
         ]
       }
     },
@@ -62,11 +81,14 @@
       "expect": {
         "ok": true,
         "errors": [],
-        "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
-        ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL",
+          "W_PACK_UNREFERENCED_FILE"
         ]
       }
     },
@@ -79,11 +101,36 @@
       "expect": {
         "ok": true,
         "errors": [],
-        "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
-        ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL",
+          "W_PACK_UNREFERENCED_FILE",
+          "W_FILETYPE_SYSTEM_JUNK"
+        ]
+      }
+    },
+    {
+      "id": "ok-plugin-pdb",
+      "kind": "valid",
+      "dir": "valid/ok-plugin-pdb",
+      "purpose": "§4 plugins/ 目录允许 .pdb 随行文件（L14：.NET 调试符号，不可执行）",
+      "covers": "合法边界：plugins/ 目录含 .pdb 随行文件",
+      "expect": {
+        "ok": true,
+        "errors": [],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL",
+          "W_PACK_UNREFERENCED_FILE",
+          "W_FILETYPE_SYSTEM_JUNK"
         ]
       }
     },
@@ -102,6 +149,10 @@
         "needsInGame": [
           "N_CONTENT_HOST",
           "N_CONTENT_PLAYTEST"
+        ],
+        "notWarnings": [
+          "W_NAME_LANG_MISSING",
+          "W_LANG_CASE"
         ]
       }
     },
@@ -177,6 +228,26 @@
       }
     },
     {
+      "id": "warn-bundle-version-mismatch",
+      "kind": "valid",
+      "dir": "valid/warn-bundle-version-mismatch",
+      "purpose": "§4 bundle 头分两档（L13）：UnityFS 签名、size 字段正确，但格式版本 7 + 修订 2021.3.0f1 不在已验证列表（警告档）",
+      "covers": "§6 警告第 5 条：bundle 格式版本 / 修订号不符（W_BUNDLE_HEADER_MISMATCH）",
+      "expect": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE",
+          "W_REDLINE_NO_README",
+          "W_BUNDLE_HEADER_MISMATCH"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
+      }
+    },
+    {
       "id": "custom-missions-v2",
       "kind": "valid",
       "dir": "valid/custom-missions-v2",
@@ -202,13 +273,17 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_DEP_HOST_NOT_DECLARED",
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
+          "W_DEP_HOST_NOT_DECLARED"
         ],
         "needsInGame": [
           "N_CONTENT_HOST",
           "N_CONTENT_PLAYTEST",
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL"
         ]
       }
     },
@@ -415,11 +490,13 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_PLUGIN_DIR_MULTIPLE_DLL",
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
+          "W_PLUGIN_DIR_MULTIPLE_DLL"
         ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
         ]
       }
     },
@@ -433,11 +510,36 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
           "W_PLUGIN_UNDECLARED_DLL"
         ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL"
+        ]
+      }
+    },
+    {
+      "id": "warn-plugin-hard-dep-heuristic",
+      "kind": "valid",
+      "dir": "valid/warn-plugin-hard-dep-heuristic",
+      "purpose": "§6 第 7 条：depends-soft.dll 的 DLL 字节里出现本包另一个插件 com.example.hello 的 GUID（[BepInDependency(..., SoftDependency)] 软依赖），depends 没写",
+      "covers": "§6 第 7 条的 Python 侧近似：DLL 字节含别的已知插件 GUID 而 depends 没写 → 警告（W_PLUGIN_HARD_DEP_HEURISTIC；纯 Python 分不清硬 / 软依赖，软依赖两边都不强制）",
+      "expect": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL",
+          "W_PACK_UNREFERENCED_FILE"
         ]
       }
     },
@@ -572,6 +674,48 @@
           "W_DEP_HOST_NOT_DECLARED",
           "W_MISSION1_NO_DESCRIPTION",
           "W_MISSION1_UNKNOWN_FIELD"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
+      }
+    },
+    {
+      "id": "bundle-not-unityfs",
+      "kind": "invalid",
+      "dir": "invalid/bundle-not-unityfs",
+      "purpose": "§4 bundle 头分两档（L13）：签名不是 UnityFS（写成 UnityWeb）→ 错误",
+      "covers": "§6 错误第 8 条：bundle 文件头签名不是 UnityFS",
+      "expect": {
+        "ok": false,
+        "errors": [
+          "E_BUNDLE_HEADER"
+        ],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE",
+          "W_REDLINE_NO_README"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
+      }
+    },
+    {
+      "id": "bundle-size-mismatch",
+      "kind": "invalid",
+      "dir": "invalid/bundle-size-mismatch",
+      "purpose": "§4 bundle 头分两档（L13）：签名、格式版本 8、修订都对，size 字段写成 999 ≠ 文件大小 → 错误",
+      "covers": "§6 错误第 8 条：bundle 头部 size 字段 ≠ 文件实际大小",
+      "expect": {
+        "ok": false,
+        "errors": [
+          "E_BUNDLE_HEADER"
+        ],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE",
+          "W_REDLINE_NO_README"
         ],
         "needsInGame": [
           "N_CONTENT_HOST",
@@ -987,11 +1131,13 @@
         "errors": [
           "E_PLUGIN_GUID_MISMATCH"
         ],
-        "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
-        ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL"
         ]
       }
     },
@@ -1006,11 +1152,13 @@
         "errors": [
           "E_PLUGIN_VERSION_MISMATCH"
         ],
-        "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
-        ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL"
         ]
       }
     },
@@ -1038,11 +1186,13 @@
         "errors": [
           "E_DEP_CYCLE"
         ],
-        "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
-        ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL"
         ]
       }
     },
@@ -1179,11 +1329,13 @@
         "errors": [
           "E_FILETYPE_NOT_ALLOWED"
         ],
-        "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
-        ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL"
         ]
       }
     },
@@ -1199,13 +1351,17 @@
           "E_FILETYPE_NOT_ALLOWED"
         ],
         "warnings": [
-          "W_DEP_HOST_NOT_DECLARED",
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
+          "W_DEP_HOST_NOT_DECLARED"
         ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD",
           "N_CONTENT_HOST",
           "N_CONTENT_PLAYTEST"
+        ],
+        "notWarnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_PLUGIN_UNDECLARED_DLL"
         ]
       }
     },
@@ -1242,27 +1398,6 @@
         ],
         "warnings": [
           "W_DEP_HOST_NOT_DECLARED"
-        ],
-        "needsInGame": [
-          "N_CONTENT_HOST",
-          "N_CONTENT_PLAYTEST"
-        ]
-      }
-    },
-    {
-      "id": "bundle-bad",
-      "kind": "invalid",
-      "dir": "invalid/bundle-bad",
-      "purpose": "§4 bundle 头：版本 / 修订号 / 大小字段",
-      "covers": "§4 bundle 文件头校验",
-      "expect": {
-        "ok": false,
-        "errors": [
-          "E_BUNDLE_HEADER"
-        ],
-        "warnings": [
-          "W_REDLINE_ASSETS_PROVENANCE",
-          "W_REDLINE_NO_README"
         ],
         "needsInGame": [
           "N_CONTENT_HOST",
@@ -1957,6 +2092,12 @@
         "needsInGame": [
           "N_CONTENT_HOST",
           "N_CONTENT_PLAYTEST"
+        ],
+        "notWarnings": [
+          "W_COORD_PLACEHOLDER"
+        ],
+        "notNeedsInGame": [
+          "N_MISSION1_NUMERIC_BOOL"
         ]
       }
     }

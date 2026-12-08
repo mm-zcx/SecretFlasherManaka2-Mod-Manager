@@ -1,1 +1,4 @@
 .scratch/
+
+# gh CLI state written into the workspace
+/.local/

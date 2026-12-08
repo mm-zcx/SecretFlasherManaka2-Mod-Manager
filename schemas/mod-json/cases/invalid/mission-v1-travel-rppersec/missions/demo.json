@@ -1,0 +1,41 @@
+{
+  "title": "用例任务",
+  "listmission": true,
+  "addtitleinlist": true,
+  "addtitleinpanel": false,
+  "zones": [
+    {
+      "id": "z1",
+      "areas": [
+        {
+          "type": "sphere",
+          "stage": "Park",
+          "x": 12.5,
+          "y": 0,
+          "z": -3,
+          "r": 5
+        }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "a",
+      "zone": "z1",
+      "condition": {
+        "condition": "Crouching"
+      }
+    },
+    {
+      "zone": "z1",
+      "travelcondition": {
+        "description": "x",
+        "condition": "Crouching",
+        "rppersec": 1
+      },
+      "condition": {
+        "condition": "Crouching"
+      }
+    }
+  ]
+}

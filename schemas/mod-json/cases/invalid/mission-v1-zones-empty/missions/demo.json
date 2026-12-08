@@ -1,0 +1,17 @@
+{
+  "title": "用例任务",
+  "listmission": true,
+  "addtitleinlist": true,
+  "addtitleinpanel": false,
+  "zones": [],
+  "checkpoints": [
+    {
+      "zone": "z1",
+      "condition": {
+        "description": "在公园里蹲下 3 秒",
+        "duration": 3,
+        "condition": "Crouching"
+      }
+    }
+  ]
+}

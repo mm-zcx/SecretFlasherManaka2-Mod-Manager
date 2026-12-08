@@ -1,0 +1,132 @@
+# schemas/mod-json/cases —— mod-json-v1 用例集
+
+本目录是校验器（`.agents/skills/sfm2-mod-kit/scripts/validate_mod.py`）的回归用例集，覆盖 mod-json-v1 §6 错误清单的每一类、§4 / §7 的结构规则、红线二的可机检部分，以及任务 v1 事实卡的校验点。
+
+## 怎么跑
+
+```bash
+python .agents/skills/sfm2-mod-kit/scripts/test_cases.py            # 人读输出，全绿退出码 0
+python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可读摘要
+```
+
+需要 Python 3.12 + jsonschema（`doctor.py --tier base` 自检）。
+
+## 结构
+
+- `cases.json`：用例清单（唯一事实来源）。每条：`id`、`kind`（valid / invalid）、`dir`、`purpose`、`covers`、`expect`。
+- `valid/<id>/`：合法用例，期望 `ok=true`；`expect.warnings` / `expect.needsInGame` 列出**必须出现**的警告码 / 需进游戏验证的码（允许另有其它项）。
+- `invalid/<id>/`：非法用例，期望 `ok=false` 且 `errors` **恰好**为列出的错误码（不多不少）。
+- 每个用例目录就是一个完整的包目录（`mod.json` + 内容文件）。插件用例里的 DLL 是**伪造字节**（MZ 头 + 明文 GUID/版本字符串），只为校验器的字节扫描服务，不能加载。
+
+## 规则
+
+1. **先加用例，再改实现**：校验器要新增或修改一条规则，先在这里加一个能暴露它的用例（invalid 写预期错误码，valid 写预期警告 / needsInGame 码），再改 `validate_mod.py`，然后跑 `test_cases.py` 到全绿。
+2. 用例只针对**一条**规则（错误码）；顺带触发的其它警告不写进期望（`cases.json` 的 warnings 是 must-include 语义）。
+3. 错误码的命名规律与含义见 `.agents/skills/sfm2-mod-kit/references/error-codes.md`。
+4. 期望值由实测结果**核对后**写入，不是为了变绿而放宽：若某个用例的实际结果与规范条款不符，先改用例或提疑问，不改期望去迁就实现。
+
+## 用例一览（由 cases.json 生成）
+
+| 用例 | 类型 | 预期 | 覆盖条款 | 说明 |
+|---|---|---|---|---|
+| `valid/mission-v1-min` | valid | ok=true | 合法边界：只带 content（最小任务包） | §2 最小任务包：只带 content（任务 v1），不声明宿主依赖（规范说可隐式） → 无错误无警告 |
+| `valid/mission-v1-host-dep` | valid | ok=true | 合法边界：depends 显式写宿主插件 | §7 显式声明宿主插件依赖 + README → 无错误无警告 |
+| `valid/plugins-only` | valid | ok=true | 合法边界：只带 plugins（单 DLL） | §3 plugins 非空、content 为空数组（边界） → 无错误无警告 |
+| `valid/plugins-dir` | valid | ok=true | 合法边界：plugins 条目指向目录 | §3 plugins[].path 指向含 DLL 的目录 → 无错误无警告 |
+| `valid/name-64-chars` | valid | ok=true | 合法边界：name 恰好 64 字符 | §3 name 每种语言 1–64 字符（上边界） → 无错误无警告 |
+| `valid/more-actions-config` | valid | ok=true | 合法边界：more-actions 纯配置（path 在 plugins/…/Actions/ 下） | §4 more-actions：plugins/ 下的目录 + action.json，不单独链接 → 无错误无警告 |
+| `valid/texture-pack` | valid | ok=true | 合法边界：texture-replacer 目录 | §4 texture-replacer：目录 + 子目录 + texture_00_<crc32>_.png → 无错误无警告 |
+| `valid/anim-replacer-unknown-host` | valid | ok=true | 合法边界：anim-replacer（宿主 GUID 待补，出警告） | §4 anim-replacer：宿主 GUID 规范待补 → 只能给警告 → W_CONTENT_HOST_GUID_UNKNOWN |
+| `valid/sfmpoc-map` | valid | ok=true | 合法边界：sfmpoc-map（map.json id == name） | §4 sfmpoc-map：map.json id == 目录名 == content.name，bundle 头正确 → 无错误无警告 |
+| `valid/custom-missions-v2` | valid | ok=true | 合法边界：custom-missions-v2 目录（本原型不检查内容） | §4 custom-missions-v2：目录 + .code + meta.json（原型期不深检内容） → 无错误无警告 |
+| `valid/mixed-plugins-and-content` | valid | ok=true | 合法边界：plugins 与 content 同时非空 | §3 plugins 与 content 同时非空 → 无错误无警告 |
+| `valid/warn-name-lang-missing` | valid | ok=true | §6 警告：name 缺界面语言 | 警告：name 没有 zh-CN / en → W_NAME_LANG_MISSING |
+| `valid/warn-lang-case` | valid | ok=true | §6 警告/规范化：语言代码大小写 | 警告：语言代码大小写不规范（规范：地区大写） → W_LANG_CASE |
+| `valid/warn-gameversion` | valid | ok=true | §6 警告：gameVersions 缺本地版本 | 警告：gameVersions 不含本机 1.1.3 → W_GAMEVERSIONS_LACKS_LOCAL |
+| `valid/warn-saverisk-false` | valid | ok=true | 红线二：任务包 saveRisk=false 出警告 | 红线：任务包 saveRisk 应为 true → false 时警告 → W_REDLINE_SAVERISK_FALSE |
+| `valid/warn-explicit-suspect` | valid | ok=true | 红线二：成人状态名但 explicitContent=false 出警告 | 红线：条件里出现暴露 / 成人玩具状态但 explicitContent=false → W_REDLINE_EXPLICIT_SUSPECT |
+| `valid/warn-v1-v2-both` | valid | ok=true | 红线/事实卡：v1 与 v2 任务同包出警告 | §6：v1 / v2 插件同挂互相覆盖 → 同包两种任务格式时警告 → W_CONTENT_NAME_DIFFERS、W_MISSION_V1_V2_BOTH |
+| `valid/warn-unreferenced-file` | valid | ok=true | 包内未被引用的文件出警告 | 包根多了没人引用的文件 → W_PACK_UNREFERENCED_FILE |
+| `valid/warn-system-junk` | valid | ok=true | 系统垃圾文件出警告 | 内容目录里有系统垃圾文件（Thumbs.db） → W_FILETYPE_SYSTEM_JUNK |
+| `valid/warn-unknown-field` | valid | ok=true | §6 警告：未知字段（保留） | §6 警告：未知字段（保留） → W_MANIFEST_UNKNOWN_FIELD |
+| `valid/warn-icon-size` | valid | ok=true | §2 icon.png 非 256×256 出警告 | §2 icon.png 建议 256×256 → W_ICON_SIZE |
+| `valid/warn-plugin-dir-multiple-dll` | valid | ok=true | plugins 目录含多个 DLL 出警告 | §6：plugins[].path 目录里有多个 DLL（声明的是哪一个？） → W_PLUGIN_DIR_MULTIPLE_DLL |
+| `valid/warn-plugin-undeclared-dll` | valid | ok=true | plugins/ 下有未声明的 DLL 出警告 | plugins/ 里有未在 plugins[] 声明的 DLL → W_PLUGIN_UNDECLARED_DLL |
+| `valid/warn-content-name-differs` | valid | ok=true | content[].name 与文件名不同出警告 | v1 文件名与 content.name 不同（落点名以 name 为准） → W_CONTENT_NAME_DIFFERS |
+| `valid/warn-mission-no-description` | valid | ok=true | 事实卡 任务 v1：condition 缺 description 出警告 | 任务 v1：条件没有 description → W_MISSION1_NO_DESCRIPTION |
+| `valid/warn-mission-travel-first` | valid | ok=true | 事实卡 任务 v1：首个 checkpoint 带 travelcondition 出警告 | 任务 v1：第一个检查点带 travelcondition（readme：第一个不可用） → W_MISSION1_TRAVEL_ON_FIRST |
+| `valid/warn-mission-script-param-unknown` | valid | ok=true | 事实卡 任务 v1：脚本未知参数出警告 | 任务 v1：脚本参数不在 readme 里 → W_MISSION1_SCRIPT_PARAM_UNKNOWN |
+| `valid/warn-mission-travel-ignored` | valid | ok=true | 事实卡 任务 v1：travelcondition 里 duration/reset 无效出警告 | 任务 v1：travelcondition 里写了 duration / reset（readme：不适用） → W_MISSION1_TRAVEL_IGNORED |
+| `valid/warn-mission-selector-extra` | valid | ok=true | 事实卡 任务 v1：nextcheckpoint 多余字段出警告 | 任务 v1：NextIndex 多余 id → W_MISSION1_SELECTOR_EXTRA |
+| `valid/warn-mission-unknown-field` | valid | ok=true | 事实卡 任务 v1：未知字段出警告 | 任务 v1：检查点上有未知字段 → W_MISSION1_UNKNOWN_FIELD |
+| `invalid/json-syntax` | invalid | ok=false | §6.1 JSON 语法错误 | §6.1 JSON 语法错误 → E_MANIFEST_JSON |
+| `invalid/utf8-bom` | invalid | ok=false | §6.1 带 BOM 的 UTF-8 | §6.1 带 BOM → E_MANIFEST_ENCODING |
+| `invalid/encoding-gbk` | invalid | ok=false | §6.1 非 UTF-8 编码 | §6.1 非 UTF-8（GBK） → E_MANIFEST_ENCODING |
+| `invalid/over-64kb` | invalid | ok=false | §6.1 mod.json 超过 64KB | §6.1 mod.json 超过 64KB → E_MANIFEST_SIZE |
+| `invalid/duplicate-json-key` | invalid | ok=false | §6.1 JSON 重复键（解析歧义） | §6.1 同名键重复 → E_MANIFEST_DUP_KEY |
+| `invalid/missing-id` | invalid | ok=false | §6.2 缺必填字段 id | §6.2 缺必填 id → E_SCHEMA_REQUIRED |
+| `invalid/missing-required-content` | invalid | ok=false | §6.2 缺必填字段 content | §6.2 缺必填 content → E_SCHEMA_REQUIRED |
+| `invalid/bad-enum-tag` | invalid | ok=false | §6.2 枚举值非法（tags） | §6.2 tags 不在封闭集合 → E_SCHEMA_ENUM |
+| `invalid/bad-lang-code` | invalid | ok=false | §6.2 语言代码非法 | §6.2 语言代码不合法 → E_SCHEMA_PATTERN |
+| `invalid/bad-version` | invalid | ok=false | §6.2 版本号非法（非 semver） | §6.2 version 不是 semver → E_SCHEMA_PATTERN |
+| `invalid/bad-gameversion` | invalid | ok=false | §6.2 gameVersions 条目不是 x.y.z | §6.2 gameVersions 项不是 x.y.z → E_SCHEMA_PATTERN |
+| `invalid/bad-path-backslash` | invalid | ok=false | §6.2 路径含反斜杠 | §6.2 路径含反斜杠 → E_SCHEMA_PATTERN |
+| `invalid/bad-path-dotdot` | invalid | ok=false | §6.2 路径含 .. | §6.2 路径含 .. → E_CONTENT_PATH_MISSING、E_SCHEMA_PATTERN |
+| `invalid/bad-plugin-path-prefix` | invalid | ok=false |  | §6.2 plugins[].path 不以 plugins/ 开头 → E_PLUGIN_PATH_MISSING、E_SCHEMA_PATTERN |
+| `invalid/primary-tag-not-in-tags` | invalid | ok=false | §6.3 primaryTag 不在 tags 里 | §6.3 primaryTag 不在 tags 里 → E_TAG_PRIMARY_NOT_IN_TAGS |
+| `invalid/duplicate-tags` | invalid | ok=false | §6.3 tags 重复 | §6.3 tags 重复 → E_MANIFEST_DUPLICATE |
+| `invalid/duplicate-authors` | invalid | ok=false | §6.3 authors 重复 | §6.3 authors 重复（schema 无 uniqueItems，靠人工条款） → E_MANIFEST_DUPLICATE |
+| `invalid/duplicate-languages` | invalid | ok=false | §6.3 languages 重复（含大小写） | §6.3 languages 重复 → E_MANIFEST_DUPLICATE |
+| `invalid/duplicate-depends` | invalid | ok=false | §6.3 depends 重复（同 guid） | §6.3 depends 重复 → E_MANIFEST_DUPLICATE |
+| `invalid/both-empty` | invalid | ok=false | §6.4 plugins 与 content 同时为空 | §6.4 plugins 与 content 都为空 → E_EMPTY_NO_PLUGIN_NO_CONTENT |
+| `invalid/plugin-path-not-dll` | invalid | ok=false | §6.5 plugins[].path 不是 DLL | §6.5 plugins[].path 不是 DLL → E_PLUGIN_PATH_NOT_DLL |
+| `invalid/plugin-path-dir-no-dll` | invalid | ok=false | §6.5 plugins[].path 目录下没有 DLL | §6.5 plugins[].path 目录里没有 DLL → E_PLUGIN_PATH_NOT_DLL |
+| `invalid/plugin-path-missing` | invalid | ok=false | §6.5 plugins[].path 不存在 | §6.5 plugins[].path 不存在 → E_PLUGIN_PATH_MISSING |
+| `invalid/plugin-guid-mismatch` | invalid | ok=false | §6.5 DLL 内 GUID 与声明不一致 | §6.5 DLL 里的 GUID 与声明不一致 → E_PLUGIN_GUID_MISMATCH |
+| `invalid/plugin-version-mismatch` | invalid | ok=false | §6.5 DLL 内版本与声明不一致 | §6.5 DLL 里的版本与声明不一致 → E_PLUGIN_VERSION_MISMATCH |
+| `invalid/content-path-missing` | invalid | ok=false | §6.5 content[].path 不存在 | §6.5 content[].path 不存在 → E_CONTENT_PATH_MISSING |
+| `invalid/dep-cycle` | invalid | ok=false | §6.6 依赖成环（自环） | §6.6 depends 指向包内自己的插件（自环） → E_DEP_CYCLE |
+| `invalid/dep-range-invalid` | invalid | ok=false | §7 depends.version 不是合法版本范围 | §6.6/§7 版本范围写法不合法 → E_DEP_VERSION_RANGE_INVALID |
+| `invalid/content-under-plugins` | invalid | ok=false | §4 非 more-actions 的 content.path 不得在 plugins/ 下 | §3 非 more-actions 的 content 不能放在 plugins/ 下 → E_SCHEMA_PATTERN |
+| `invalid/format-type-mismatch` | invalid | ok=false | §4 format 与 type 不对应 | §4 format 与 type 不对应 → E_SCHEMA_CONST |
+| `invalid/missing-explicit-content` | invalid | ok=false | 红线二 explicitContent 必填 | 红线 2 explicitContent 必填 → E_REDLINE_EXPLICIT_MISSING |
+| `invalid/missing-save-risk` | invalid | ok=false | 红线二 saveRisk 必填 | 红线 2 saveRisk 必填 → E_REDLINE_SAVERISK_MISSING |
+| `invalid/filetype-not-allowed` | invalid | ok=false | 红线三/§4 content 目录含 §4 未列出的文件类型 | 红线机检：内容目录里出现白名单之外的文件类型 → E_FILETYPE_NOT_ALLOWED |
+| `invalid/plugin-filetype-not-allowed` | invalid | ok=false | §4 plugins/ 目录含不允许的文件类型 | 红线机检：plugins/ 里出现白名单之外的文件类型 → E_FILETYPE_NOT_ALLOWED |
+| `invalid/icon-not-png` | invalid | ok=false | §2 icon.png 不是合法 PNG | §2 icon.png 不是 PNG → E_ICON_INVALID |
+| `invalid/name-too-long` | invalid | ok=false | §3 name 单项超过 64 字符 | §3 name 每种语言不超过 64 字符（规范文字；schema 允许 500，见疑问） → E_MANIFEST_NAME_LENGTH |
+| `invalid/bundle-bad` | invalid | ok=false | §4 bundle 文件头校验 | §4 bundle 头：版本 / 修订号 / 大小字段 → E_BUNDLE_HEADER |
+| `invalid/map-name-mismatch` | invalid | ok=false | §4 sfmpoc-map 的 map.json id 必须等于 content[].name | §4 sfmpoc-map：map.json 的 id 必须等于 content.name → E_CONTENT_NAME_MISMATCH |
+| `invalid/map-file-missing` | invalid | ok=false | §4 sfmpoc-map 缺 map.json | §4 sfmpoc-map：缺 map.json → E_CONTENT_FILE_MISSING |
+| `invalid/content-conflict-key` | invalid | ok=false | §4 同包内冲突键重复（同落点） | §4 冲突键：两条 content 落到同一个落点 → E_CONTENT_CONFLICT_KEY |
+| `invalid/content-name-bad-chars` | invalid | ok=false | §3 content[].name 含非法字符 | §6.2 content.name 只允许 [A-Za-z0-9 ._()-] → E_SCHEMA_PATTERN |
+| `invalid/manifest-not-object` | invalid | ok=false | §6.1/§6.2 根不是对象 | §6.2 mod.json 顶层不是对象 → E_MANIFEST_ROOT |
+| `invalid/mission-v1-json` | invalid | ok=false | 事实卡 任务 v1：JSON 语法 | 任务 v1：JSON 语法错误 → E_MISSION1_JSON |
+| `invalid/mission-v1-root` | invalid | ok=false | 事实卡 任务 v1：根不是对象 | 任务 v1：顶层不是对象 → E_MISSION1_ROOT |
+| `invalid/mission-v1-no-title` | invalid | ok=false | 事实卡 任务 v1：缺 title | 任务 v1：缺 title → E_MISSION1_FIELD |
+| `invalid/mission-v1-zones-empty` | invalid | ok=false | 事实卡 任务 v1：zones 为空 | 任务 v1：zones 为空 → E_MISSION1_ZONES_EMPTY、E_MISSION1_ZONE_REF |
+| `invalid/mission-v1-stage-unknown` | invalid | ok=false | 事实卡 任务 v1：stage 不在 readme 列表 | 任务 v1：舞台名不在 readme 列表 → E_MISSION1_STAGE_UNKNOWN |
+| `invalid/mission-v1-zone-ref` | invalid | ok=false | 事实卡 任务 v1：checkpoint 引用不存在的 zone | 任务 v1：检查点引用不存在的 zone → E_MISSION1_ZONE_REF |
+| `invalid/mission-v1-area-type` | invalid | ok=false | 事实卡 任务 v1：area.type 非法 | 任务 v1：area.type 非法 → E_MISSION1_AREA_TYPE |
+| `invalid/mission-v1-expr-syntax` | invalid | ok=false | 事实卡 任务 v1：条件表达式语法错误 | 任务 v1：表达式语法（状态必须在左侧） → E_MISSION1_EXPR_SYNTAX |
+| `invalid/mission-v1-expr-unknown-state` | invalid | ok=false | 事实卡 任务 v1：未知状态名 | 任务 v1：状态名不在 readme 列表 → E_MISSION1_EXPR_UNKNOWN_STATE |
+| `invalid/mission-v1-expr-not-comparable` | invalid | ok=false | 事实卡 任务 v1：不可比较的状态用了比较运算符 | 任务 v1：非数值状态做比较 → E_MISSION1_EXPR_NOT_COMPARABLE |
+| `invalid/mission-v1-expr-exposed-type` | invalid | ok=false | 事实卡 任务 v1：Exposed_ 类型非法 | 任务 v1：Exposed_ 后缀不合法 → E_MISSION1_EXPR_EXPOSED_TYPE |
+| `invalid/mission-v1-expr-subcond-unknown` | invalid | ok=false | 事实卡 任务 v1：SubCondition_ 引用不存在 | 任务 v1：SubCondition_ 引用不存在的 id → E_MISSION1_EXPR_SUBCOND_UNKNOWN |
+| `invalid/mission-v1-script-type` | invalid | ok=false | 事实卡 任务 v1：未知脚本类型 | 任务 v1：脚本类型不在 readme 列表 → E_MISSION1_SCRIPT_TYPE |
+| `invalid/mission-v1-script-param` | invalid | ok=false | 事实卡 任务 v1：脚本参数值非法 | 任务 v1：脚本参数值不在枚举内 → E_MISSION1_SCRIPT_PARAM |
+| `invalid/mission-v1-script-context` | invalid | ok=false | 事实卡 任务 v1：setCheckpoint 写在 oncomplete（只能 onviolatecondition） | 任务 v1：setCheckpoint 只能写在 onviolatecondition 里 → E_MISSION1_SCRIPT_CONTEXT |
+| `invalid/mission-v1-rp-exclusive` | invalid | ok=false | 事实卡 任务 v1：rp 与 rppersec 同用 | 任务 v1：rp 与 rppersec 互斥 → E_MISSION1_RP_EXCLUSIVE |
+| `invalid/mission-v1-travel-rppersec` | invalid | ok=false | 事实卡 任务 v1：travelcondition 用 rppersec | 任务 v1：travelcondition 不能用 rppersec → E_MISSION1_TRAVEL_RPPERSEC |
+| `invalid/mission-v1-selector-ref` | invalid | ok=false | 事实卡 任务 v1：nextcheckpoint 引用不存在的 checkpoint | 任务 v1：nextcheckpoint 引用不存在的检查点 → E_MISSION1_CP_REF |
+| `invalid/mission-v1-selector-type` | invalid | ok=false | 事实卡 任务 v1：selectortype 非法 | 任务 v1：selectortype 非法 → E_MISSION1_SELECTOR_TYPE |
+| `invalid/mission-v1-dup-id` | invalid | ok=false | 事实卡 任务 v1：id 重复 | 任务 v1：zone id 重复 → E_MISSION1_DUP_ID |
+| `invalid/mission-v1-subcond-id-space` | invalid | ok=false | 事实卡 任务 v1：subconditions.id 含空格 | 任务 v1：subconditions.id 含空格 → E_MISSION1_SUBCOND_ID |
+| `invalid/mission-v1-checkpoints-empty` | invalid | ok=false | 事实卡 任务 v1：checkpoints 为空 | 任务 v1：checkpoints 为空 → E_MISSION1_CHECKPOINTS_EMPTY |
+| `valid/warn-coord-placeholder-sphere` | valid | ok=true | 阶段 2：占位坐标（sphere）出警告 | 阶段 2：球形区域坐标全 0（占位）出警告并进 needsInGame → W_COORD_PLACEHOLDER；需进游戏：N_COORD_UNTESTED |
+| `valid/warn-coord-placeholder-cylinder` | valid | ok=true | 阶段 2：占位坐标（cylinder）出警告 | 阶段 2：圆柱区域坐标全 0（占位）出警告并进 needsInGame → W_COORD_PLACEHOLDER；需进游戏：N_COORD_UNTESTED |
+| `valid/warn-coord-placeholder-cuboid` | valid | ok=true | 阶段 2：占位坐标（cuboid）出警告 | 阶段 2：长方体区域坐标全 0（占位）出警告并进 needsInGame → W_COORD_PLACEHOLDER；需进游戏：N_COORD_UNTESTED |
+| `valid/warn-coord-placeholder-script` | valid | ok=true | 阶段 2：占位坐标（脚本）出警告 | 阶段 2：dropItem 脚本坐标全 0（占位）出警告并进 needsInGame（区域坐标是真实值） → W_COORD_PLACEHOLDER；需进游戏：N_COORD_UNTESTED |
+| `valid/needs-numeric-bool` | valid | ok=true | 阶段 2：数值状态当布尔用进 needsInGame | 阶段 2：数值状态 Detection 直接当布尔用 → needsInGame（推荐写 Detection<阈值） → 需进游戏：N_MISSION1_NUMERIC_BOOL |
+| `valid/needs-numeric-bool-negated` | valid | ok=true | 阶段 2：取反的数值状态进 needsInGame | 阶段 2：数值状态取反 !Detection → needsInGame（布尔形式是否生效未实测） → 需进游戏：N_MISSION1_NUMERIC_BOOL |
+| `valid/ok-numeric-compare` | valid | ok=true | 阶段 2：数值状态的比较写法是干净的正例 | 阶段 2：数值状态用比较写法 Detection<0.5，不出 numeric-bool 提示 → 无错误无警告 |

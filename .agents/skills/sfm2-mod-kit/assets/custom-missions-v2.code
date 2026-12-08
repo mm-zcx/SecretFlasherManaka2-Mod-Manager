@@ -1,0 +1,8 @@
+# 占位：任务 v2 的 .code 骨架（本原型期未实现，未实测）
+# .code 是类 Python 的缩进语言，用 label: 标记段落；API 只写在插件自带的 documentation.html 里。
+# 下面只是"文件存在、语法大概像"的骨架，不代表能在游戏里跑。
+#
+# 事实卡：references/custom-missions-v2.md
+
+label start:
+    pass

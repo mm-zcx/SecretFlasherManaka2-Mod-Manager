@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.case",
+  "version": "0.1.0",
+  "name": {
+    "zh-CN": "用例包",
+    "en": "Case Pack"
+  },
+  "description": {
+    "en": "validator test case"
+  },
+  "authors": [
+    "cases"
+  ],
+  "license": "MIT",
+  "tags": [
+    "tweak"
+  ],
+  "primaryTag": "tweak",
+  "explicitContent": false,
+  "languages": [
+    "zh-CN"
+  ],
+  "saveRisk": true,
+  "gameVersions": [
+    "1.1.3"
+  ],
+  "depends": [],
+  "conflicts": [],
+  "plugins": [
+    {
+      "path": "hello.dll",
+      "guid": "com.example.hello",
+      "version": "1.0.0"
+    }
+  ],
+  "content": []
+}

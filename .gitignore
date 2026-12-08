@@ -2,3 +2,10 @@
 
 # gh CLI state written into the workspace
 /.local/
+
+# .NET build outputs (prototypes/launcher; compiled artifacts never enter the repo)
+[Bb]in/
+[Oo]bj/
+
+# Python bytecode caches (.agents/skills/sfm2-mod-kit/scripts)
+__pycache__/

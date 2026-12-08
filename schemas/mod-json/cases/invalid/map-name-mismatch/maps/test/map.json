@@ -1,0 +1,7 @@
+{
+  "id": "other",
+  "enabled": true,
+  "stageType": "Park",
+  "sceneName": "s",
+  "sceneBundle": "s.bundle"
+}

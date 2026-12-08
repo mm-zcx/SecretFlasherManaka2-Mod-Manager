@@ -1,0 +1,88 @@
+{
+  "title": "公园的一角",
+  "listmission": true,
+  "addtitleinlist": true,
+  "addtitleinpanel": true,
+  "subconditions": [
+    {
+      "id": "dressed",
+      "condition": "!Naked"
+    }
+  ],
+  "zones": [
+    {
+      "id": "park-gate",
+      "areas": [
+        {
+          "type": "sphere",
+          "stage": "Park",
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "r": 5.0
+        }
+      ]
+    },
+    {
+      "id": "park-bench",
+      "areas": [
+        {
+          "type": "sphere",
+          "stage": "Park",
+          "x": 10.0,
+          "y": 0.0,
+          "z": 3.0,
+          "r": 3.0,
+          "compasshidden": true
+        }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "zone": "park-gate",
+      "condition": {
+        "description": "到公园门口集合（站着别动 3 秒）。",
+        "condition": "SubCondition_dressed",
+        "duration": 3.0,
+        "reset": true
+      }
+    },
+    {
+      "id": "bench",
+      "zone": "park-bench",
+      "travelcondition": {
+        "description": "穿着整齐走到长椅。",
+        "faildescription": "请穿好衣服再来长椅。",
+        "condition": "SubCondition_dressed"
+      },
+      "condition": {
+        "description": "在长椅旁蹲下休息 5 秒。",
+        "condition": "[Crouching,SubCondition_dressed]",
+        "duration": 5.0,
+        "reset": false,
+        "rp": 5,
+        "oncomplete": [
+          {
+            "type": "dropItem",
+            "itemtype": "Coat",
+            "stage": "Park",
+            "x": 10.0,
+            "y": 0.0,
+            "z": 3.5,
+            "compasshidden": true
+          }
+        ]
+      }
+    },
+    {
+      "zone": "park-bench",
+      "condition": {
+        "description": "在长椅上坐 3 秒，任务完成。",
+        "condition": "Sitting",
+        "duration": 3.0,
+        "rp": 10
+      }
+    }
+  ]
+}

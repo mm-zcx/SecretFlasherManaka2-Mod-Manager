@@ -1,0 +1,316 @@
+{
+  "$doc": "日志关键行表（可编辑）。judge_log.py 对 BepInEx/LogOutput.log 逐行匹配 pattern（Python 正则，search）。verdict：success = 成功特征行；failure = 失败特征行；info = 只记录不判定。required=true 的 success 行缺失 = 判失败。status：verified = #19 实测确认过；unverified = 来自真实日志抽样或插件 DLL 字符串，尚未实测。capture = 用来和 --name（content[].name）比对的命名分组。",
+  "version": 1,
+  "updated": "2026-12-08",
+  "global": {
+    "patterns": [
+      {
+        "id": "chainloader-initialized",
+        "pattern": "^\\[Message:\\s*BepInEx\\]\\s+Chainloader initialized",
+        "verdict": "info",
+        "status": "verified",
+        "source": "D:\\AppPath\\SecretFlasherManaka v1.1.3\\BepInEx\\LogOutput.log 抽样（2026-12-08）",
+        "note": "BepInEx 开始加载插件"
+      },
+      {
+        "id": "chainloader-complete",
+        "pattern": "^\\[Message:\\s*BepInEx\\]\\s+Chainloader startup complete",
+        "verdict": "success",
+        "required": true,
+        "status": "verified",
+        "source": "同上",
+        "note": "插件加载流程走完；缺失说明日志不完整或启动中途失败"
+      }
+    ]
+  },
+  "formats": {
+    "custom-missions-v1": {
+      "name": "任务 v1（Custom Missions 1.x，GUID SFM_custom_mission）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[Custom Missions (?P<version>\\d[^\\]]*)\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "verified",
+          "source": "真实日志抽样 L55",
+          "note": "宿主插件 1.x 被加载"
+        },
+        {
+          "id": "file-count",
+          "pattern": "^\\[Info\\s*:\\s*Custom Missions\\]\\s+Found (?P<n>\\d+) files in CustomMissions",
+          "verdict": "info",
+          "status": "verified",
+          "source": "真实日志抽样 L60",
+          "note": "插件扫描到的任务文件数（含官方示例）"
+        },
+        {
+          "id": "file-found",
+          "pattern": "^\\[Info\\s*:\\s*Custom Missions\\]\\s+CustomMissions\\\\(?P<file>[^\\\\\\s]+)\\.json",
+          "verdict": "success",
+          "required": true,
+          "capture": "file",
+          "status": "verified",
+          "source": "真实日志抽样 L61-64",
+          "note": "逐个列出被读取的任务文件；用 --name <落点名> 只认本包的文件"
+        },
+        {
+          "id": "host-error",
+          "pattern": "^\\[(?:Error|Fatal)\\s*:\\s*Custom Missions\\]",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测（Error 级别行格式沿用 BepInEx 通用格式，未实测）",
+          "note": "宿主插件自己报错"
+        },
+        {
+          "id": "json-error",
+          "pattern": "^\\[(?:Error|Fatal)\\s*:[^\\]]*\\]\\s.*(?P<file>[^\\\\\\s/]+\\.json)",
+          "verdict": "failure",
+          "capture": "file",
+          "status": "unverified",
+          "source": "推测",
+          "note": "任何提到 .json 文件名的错误行；--name 给定时只认本包文件"
+        }
+      ]
+    },
+    "custom-missions-v2": {
+      "name": "任务 v2（Custom Missions v2，GUID SFM_custom_mission_v2）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[Custom Missions v2 (?P<version>\\d[^\\]]*)\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "verified",
+          "source": "真实日志抽样 L65",
+          "note": "宿主插件 v2 被加载"
+        },
+        {
+          "id": "font-loaded",
+          "pattern": "^\\[Info\\s*:\\s*Custom Missions v2\\]\\s+Load Font",
+          "verdict": "info",
+          "status": "verified",
+          "source": "真实日志抽样 L70",
+          "note": "v2 初始化字体"
+        },
+        {
+          "id": "project-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*Custom Missions v2\\]\\s.*(?P<file>CustomMissions2[\\\\/][^\\\\/\\s]+)",
+          "verdict": "success",
+          "capture": "file",
+          "status": "unverified",
+          "source": "推测（v2 项目加载行格式未实测）",
+          "note": "v2 读到某个项目目录；--name 给定时只认本包"
+        },
+        {
+          "id": "host-error",
+          "pattern": "^\\[(?:Error|Fatal)\\s*:\\s*Custom Missions v2\\]",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件自己报错"
+        }
+      ]
+    },
+    "translation": {
+      "name": "翻译包（插件形式，走 plugins/，无 content 格式）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[(?:Manaka\\s*)?(?:Thai|Ukrainian|English|Chinese|\\w+)\\s*Localization[^\"]*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记 translation-anim-texture-formats.md（插件名来自 DLL 文件名，BepInEx Name 未实测）",
+          "note": "翻译插件被加载；名字若不同请按实际日志修正此表"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*Localization\\]",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "翻译插件报错"
+        }
+      ]
+    },
+    "texture-replacer": {
+      "name": "贴图包（Texture Replacer，GUID com.kumarin.Texture_Replacer）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[Texture[ _]?Replacer[^\"]*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记（插件显示名未实测）",
+          "note": "宿主插件被加载"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*Texture[ _]?Replacer",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件报错；贴图哈希不匹配时插件静默跳过（无日志），需用户看游戏画面确认"
+        }
+      ]
+    },
+    "more-actions": {
+      "name": "纯配置动作包（SFM More Actions，GUID local.sfm.moreactions）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[.*More[ _]?Actions.*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记 map-loader-packages.md（插件显示名未实测）",
+          "note": "宿主插件被加载"
+        },
+        {
+          "id": "ready",
+          "pattern": "MORE_ACTIONS_READY version=(?P<version>\\S+) packs=(?P<packs>\\d+)",
+          "verdict": "info",
+          "status": "unverified",
+          "source": "DLL 字符串（docs/research/map-loader-packages.md）",
+          "note": "动作包加载完成行；packs 数应 ≥ 已装动作包数"
+        },
+        {
+          "id": "bundles-ready",
+          "pattern": "ACTION_BUNDLES_READY actions=(?P<n>\\d+)",
+          "verdict": "info",
+          "status": "unverified",
+          "source": "DLL 字符串",
+          "note": "bundle 动作加载完成行"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*(?:More[ _]?Actions|action\\.json)",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件报错（含 action.json 解析失败）"
+        }
+      ]
+    },
+    "sfmpoc-map": {
+      "name": "SfmPoC 地图（GUID com.sfm.poc）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[.*(?:SfmPoC|PoC).*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记（插件显示名未实测）",
+          "note": "宿主插件被加载"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*(?:SfmPoC|Maps[\\\\/])",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件或地图目录相关错误"
+        }
+      ]
+    },
+    "customstage": {
+      "name": "CustomStage 舞台（GUID local.sfm.customstage）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[.*Custom[ _]?Stage.*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记（插件显示名未实测）",
+          "note": "宿主插件被加载"
+        },
+        {
+          "id": "cover-missing",
+          "pattern": "\\[fast travel\\] cover not found",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "DLL 字符串（docs/research/map-loader-packages.md）",
+          "note": "舞台封面缺失"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*Custom[ _]?Stage",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件报错"
+        }
+      ]
+    },
+    "cosplay-part": {
+      "name": "服装部件（Cosplay Loader Mod，GUID com.TetoraFetora.SFMCosplayLoaderMod）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[.*Cosplay.*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记（插件显示名未实测）",
+          "note": "宿主插件被加载"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*(?:Cosplay|ModCosplays|ModMaterials)",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件报错"
+        }
+      ]
+    },
+    "anim-replacer": {
+      "name": "动作替换包（AnimReplacer，GUID 待补）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[.*Anim[ _]?Replacer.*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记（本地无该插件 DLL，未实测）",
+          "note": "宿主插件被加载"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*Anim[ _]?Replacer",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件报错"
+        }
+      ]
+    },
+    "cosplay-material": {
+      "name": "服装材质（Cosplay Loader Mod，同 cosplay-part）",
+      "patterns": [
+        {
+          "id": "host-loaded",
+          "pattern": "(?i)^\\[Info\\s*:\\s*BepInEx\\]\\s+Loading \\[.*Cosplay.*\\]",
+          "verdict": "success",
+          "required": true,
+          "status": "unverified",
+          "source": "调研笔记（插件显示名未实测）",
+          "note": "宿主插件被加载"
+        },
+        {
+          "id": "host-error",
+          "pattern": "(?i)^\\[(?:Error|Fatal)\\s*:[^\\]]*(?:Cosplay|ModCosplays|ModMaterials)",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "推测",
+          "note": "宿主插件报错"
+        }
+      ]
+    }
+  }
+}

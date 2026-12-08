@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.case",
+  "version": "0.1.0",
+  "name": {
+    "ja": "ケース"
+  },
+  "description": {
+    "en": "validator test case"
+  },
+  "authors": [
+    "cases"
+  ],
+  "license": "MIT",
+  "tags": [
+    "mission"
+  ],
+  "primaryTag": "mission",
+  "explicitContent": false,
+  "languages": [
+    "zh-CN"
+  ],
+  "saveRisk": true,
+  "gameVersions": [
+    "1.1.3"
+  ],
+  "depends": [],
+  "conflicts": [],
+  "plugins": [],
+  "content": [
+    {
+      "type": "mission",
+      "format": "custom-missions-v1",
+      "path": "missions/demo.json",
+      "name": "demo"
+    }
+  ]
+}

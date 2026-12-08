@@ -1,0 +1,130 @@
+# 错误码表（validate_mod.py / mission_v1.py / judge_log.py）
+
+命名规律：`<级别>_<区域>_<具体问题>`。
+- 级别：`E_` 错误（阻断：不修到 0 错误不算生成完成）、`W_` 警告（需人看一眼，不阻断）、`N_` 需进游戏验证（needsInGame）。
+- 区域：`MANIFEST`（mod.json 文件与 §6 条款）、`SCHEMA`（JSON Schema，后接 jsonschema 的验证器名，如 `E_SCHEMA_PATTERN`）、`TAG`、`EMPTY`、`DEP`（依赖）、`PLUGIN`（plugins 条目）、`CONTENT`（content 条目）、`FILETYPE`（文件类型白名单）、`BUNDLE`（bundle 文件头）、`ICON`、`REDLINE`（红线机检）、`MISSION1`（任务 v1 内容）、`TOOL`（校验器自身/环境）、`LOG`（日志判读）。
+- 同一问题在不同级别出现时保持同名，只换前缀（如 `W_DEP_EXTERNAL` / `N_DEP_EXTERNAL`）。
+- 退出码：`validate_mod.py` 0 = ok，1 = 有错误，2 = 工具自身失败（参数错、报告目录在包内、jsonschema 缺失、schema 读不到）。
+
+## 看到某个码时怎么修（按区域）
+
+### MANIFEST —— mod.json 文件本身
+| 码 | 级别 | 含义 | 怎么修 |
+|---|---|---|---|
+| E_MANIFEST_MISSING | 错误 | 包目录里没有 mod.json | 从 assets/mod.json 样板生成 |
+| E_MANIFEST_SIZE | 错误 | mod.json 超过 64KB（§6.1） | 精简 description，不要把别的东西塞进 mod.json |
+| E_MANIFEST_ENCODING | 错误 | 不是 UTF-8 或带 BOM（§6.1） | 另存为 UTF-8 无 BOM |
+| E_MANIFEST_JSON | 错误 | JSON 语法错误（§6.1） | 按提示的行列修 |
+| E_MANIFEST_DUP_KEY | 错误 | JSON 里同一个对象出现重复键 | 删掉重复的键 |
+| E_MANIFEST_ROOT | 错误 | 根不是 JSON 对象 | 最外层必须是 {…} |
+| E_MANIFEST_DUPLICATE | 错误 | 数组里有重复项（authors / tags / languages / gameVersions / depends，§6.3） | 去重；语言代码按大小写不敏感比较 |
+| E_MANIFEST_NAME_LENGTH | 错误 | name 的某个语言超过 64 字符（§3） | 缩短；每个语言单独算 |
+| W_MANIFEST_UNKNOWN_FIELD | 警告 | mod.json 里有规范没列的字段（§6：保留不报错） | 确认不是拼写错误，否则删掉 |
+
+### SCHEMA / TAG / EMPTY / REDLINE —— JSON Schema 与 §6 条款
+| 码 | 级别 | 含义 | 怎么修 |
+|---|---|---|---|
+| E_SCHEMA_REQUIRED | 错误 | 缺必填字段（§6.2；message 里写明缺哪个） | 对照 assets/mod.json 补上 |
+| E_SCHEMA_PATTERN | 错误 | 字符串不满足正则（id、语言代码、版本、路径、name，§6.2） | 看 message 里的字段路径，对照规范 §3 |
+| E_SCHEMA_ENUM / E_SCHEMA_CONST | 错误 | 枚举值不在集合里 / 与规定值不符（tags、format、type，§6.2、§4） | 换成规范里的值；format 与 type 要按 §4 对照表配对 |
+| E_SCHEMA_TYPE / E_SCHEMA_MINLENGTH / E_SCHEMA_MAXLENGTH / E_SCHEMA_MINITEMS / E_SCHEMA_MAXITEMS / E_SCHEMA_MINPROPERTIES | 错误 | 类型、长度、数组条目数不符 | 按 message 改 |
+| E_TAG_PRIMARY_NOT_IN_TAGS | 错误 | primaryTag 不在 tags 里（§6.3） | 把 primaryTag 加进 tags 或换一个 |
+| E_EMPTY_NO_PLUGIN_NO_CONTENT | 错误 | plugins 与 content 都为空（§6.4） | 至少放一个插件或一条内容 |
+| E_REDLINE_EXPLICIT_MISSING | 错误 | 缺 explicitContent（红线二机检） | 如实写 true/false |
+| E_REDLINE_SAVERISK_MISSING | 错误 | 缺 saveRisk（红线二机检） | 如实写；任务包、服装包默认 true |
+| W_REDLINE_SAVERISK_FALSE | 警告 | 任务/服装包 saveRisk=false | 和用户确认这个包真的不动存档 |
+| W_REDLINE_EXPLICIT_SUSPECT | 警告 | explicitContent=false 但任务里出现了成人状态名（Naked / Orgasm / Exposed_* / AdultToy_* 等） | 与用户核对后改 explicitContent 或改任务 |
+| W_REDLINE_ASSETS_PROVENANCE | 警告 | 包里有贴图/模型/音频/字体文件但 README 没写来源 | README 与 CREDITS.txt 写明来源与许可（红线三） |
+| W_REDLINE_NO_README | 警告 | 包里没有 README.md | 用 assets/README.md 样板写一份 |
+
+### DEP —— depends / conflicts（§6.6、§7）
+| 码 | 级别 | 含义 | 怎么修 |
+|---|---|---|---|
+| E_DEP_VERSION_RANGE_INVALID | 错误 | depends[].version 不是合法版本范围 | 用 ">=1.2.1 <2.0.0" / ^ / ~ / x 这类 BepInEx 6 SemVer Range 写法 |
+| E_DEP_CYCLE | 错误 | 依赖成环（depends 指向自己的插件，或两个 DLL 互相含对方 GUID） | 去掉一边 |
+| W_DEP_CONFLICT_SELF | 警告 | conflicts 指向自己的插件 | 删掉 |
+| W_DEP_EXTERNAL | 警告 | depends 指向一个不在本包里的插件（需用户确认已装） | 确认宿主插件已装，或把插件打进本包 |
+| W_DEP_HOST_NOT_DECLARED | 警告 | 声明了内容格式但 depends 没写该格式的宿主插件 | 建议显式写上，便于启动器检查 |
+| N_DEP_EXTERNAL | 进游戏 | 外部依赖是否真的装了，离线查不到 | 用户确认 BepInEx/plugins 里有它 |
+| W_PLUGIN_HARD_DEP_HEURISTIC | 警告 | DLL 字节里出现某个已知插件的 GUID 但 depends 没写（启发式） | 核对后补进 depends |
+
+### PLUGIN —— plugins 条目（§6.5、§6.7）
+| 码 | 级别 | 含义 | 怎么修 |
+|---|---|---|---|
+| E_PLUGIN_PATH_MISSING | 错误 | plugins[].path 不存在 | 修正路径或把文件放进 plugins/ |
+| E_PLUGIN_PATH_NOT_DLL | 错误 | path 不是 .dll、文件没有 MZ 头、或目录里找不到 DLL | plugins[].path 只能是 DLL 或含 DLL 的目录 |
+| E_PLUGIN_GUID_MISMATCH | 错误 | DLL 字节里找不到声明的 GUID（§6.5） | 以 DLL 为准改声明 |
+| E_PLUGIN_VERSION_MISMATCH | 错误 | DLL 字节里找不到声明的版本字符串（§6.5） | 以 DLL 为准改声明 |
+| W_PLUGIN_DIR_MULTIPLE_DLL | 警告 | plugins[].path 是目录且里面有多个 DLL | 确认每个 DLL 都要在包里；否则改成单文件条目 |
+| W_PLUGIN_UNDECLARED_DLL | 警告 | plugins/ 下有 DLL 没有对应的 plugins 条目 | 补条目或删文件 |
+| N_PLUGIN_DEPS_UNREAD | 进游戏 | DLL 里真实的 BepInDependency 列表离线读不到（§6.7 未能机检） | 进游戏看 Chainloader 日志里有没有 missing dependency |
+
+### CONTENT —— content 条目（§4、§6.5）
+| 码 | 级别 | 含义 | 怎么修 |
+|---|---|---|---|
+| E_CONTENT_PATH_MISSING | 错误 | content[].path 不存在 | 修正路径 |
+| E_CONTENT_PATH_KIND | 错误 | 该格式要求单文件却给了目录（或反之） | 按 §4 改 path |
+| E_CONTENT_FILE_MISSING | 错误 | 目录里缺该格式的必备文件（sfmpoc-map 缺 map.json、more-actions 缺 action.json） | 补上 |
+| E_CONTENT_NAME_MISMATCH | 错误 | 名字不一致：sfmpoc-map 的 map.json id ≠ name；more-actions 的目录名 ≠ name | 改 name 或改文件 |
+| E_CONTENT_CONFLICT_KEY | 错误 | 同包两条内容落到同一个位置 / sfmpoc-map stageType 重复 | 改名或去重 |
+| E_CONTENT_JSON / E_CONTENT_ENCODING | 错误 | 内容里的 JSON 解析失败 / 不是 UTF-8 | 修文件 |
+| W_CONTENT_NAME_DIFFERS | 警告 | content.name 与文件名/目录名不同（任务 v1 习惯上同名） | 建议改成同名，便于排查 |
+| W_CONTENT_TYPE_NOT_IN_TAGS | 警告 | 内容的 type 对应的标签不在 tags 里 | 补标签 |
+| W_CONTENT_HOST_GUID_UNKNOWN | 警告 | anim-replacer 的宿主 GUID 规范尚未给出 | 在 README 写明依赖 AnimReplacer |
+| W_MISSION_V1_V2_BOTH | 警告 | 同一个包里同时有 v1 与 v2 任务（两个插件互斥） | 拆成两个包，或只留一种 |
+| N_CONTENT_HOST | 进游戏 | 宿主插件是否已装、已启用 | 用户确认 |
+| N_CONTENT_NOT_CHECKED | 进游戏 | 该格式的内容校验器本原型未实现，只查了结构 | 进游戏验证 |
+| N_CONTENT_PLAYTEST | 进游戏 | 任务能否加载、能否完成 | 进游戏验证并看日志 |
+
+### FILETYPE / BUNDLE / ICON
+| 码 | 级别 | 含义 | 怎么修 |
+|---|---|---|---|
+| E_FILETYPE_NOT_ALLOWED | 错误 | 包里有 §4 未列出的文件类型（红线三机检：只用列出的类型） | 删掉或移出包 |
+| W_FILETYPE_SYSTEM_JUNK | 警告 | Thumbs.db / .DS_Store / desktop.ini 之类 | 删掉 |
+| W_PACK_UNREFERENCED_FILE | 警告 | 包里有没被 mod.json 引用的文件 | 补 content/plugins 条目，或删掉 |
+| E_BUNDLE_HEADER | 错误 | bundle 文件头不是 UnityFS / 版本 8 / 2022.3.62f2(.c1) / 大小字段不符（§4 静态检查） | 用正确版本重新打包 |
+| E_ICON_INVALID | 错误 | icon.png 不是合法 PNG | 换文件 |
+| W_ICON_SIZE | 警告 | icon.png 不是 256×256 | 缩放 |
+
+### MISSION1 —— 任务 v1 内容（事实卡 references/custom-missions-v1.md 第 5 节）
+| 码 | 级别 | 含义 |
+|---|---|---|
+| E_MISSION1_IO / E_MISSION1_ENCODING / E_MISSION1_SIZE / E_MISSION1_JSON / E_MISSION1_DUP_KEY / E_MISSION1_ROOT | 错误 | 文件读不了 / 非 UTF-8 或 BOM / 超 64KB / JSON 语法 / 重复键 / 根不是对象 |
+| E_MISSION1_FIELD / E_MISSION1_FIELD_TYPE | 错误 | 缺必填字段（title、zones、checkpoints、zone、condition…）/ 字段类型错 |
+| E_MISSION1_ZONES_EMPTY / E_MISSION1_CHECKPOINTS_EMPTY | 错误 | zones / checkpoints 为空 |
+| E_MISSION1_ZONE_ID / E_MISSION1_DUP_ID | 错误 | zone 缺 id 或 id 为空 / id 重复 |
+| E_MISSION1_AREA_TYPE / E_MISSION1_AREA_FIELD | 错误 | area.type 不是 sphere/cylinder/cuboid / 缺该类型的坐标字段或数值 ≤ 0 |
+| E_MISSION1_STAGE_UNKNOWN | 错误 | stage 不在 readme 列表里 |
+| E_MISSION1_ZONE_REF | 错误 | checkpoint / itemconditions 引用了不存在的 zone |
+| E_MISSION1_SUBCOND_ID | 错误 | subconditions.id 含空格或为空 |
+| E_MISSION1_CP_REF / E_MISSION1_SELECTOR_TYPE | 错误 | nextcheckpoint / setCheckpoint 引用了不存在的 checkpoint id / selectortype 非法 |
+| E_MISSION1_RP_EXCLUSIVE / E_MISSION1_TRAVEL_RPPERSEC | 错误 | rp 与 rppersec 同用 / travelcondition 用了 rppersec |
+| E_MISSION1_EXPR_SYNTAX | 错误 | 表达式括号不配对、逗号位置不对、裸 token |
+| E_MISSION1_EXPR_UNKNOWN_STATE | 错误 | 裸状态名不在 readme 列表 |
+| E_MISSION1_EXPR_CATEGORY_NO_SUFFIX | 错误 | 只写了类别前缀没有后缀（如 `Action_`） |
+| E_MISSION1_EXPR_NOT_COMPARABLE | 错误 | 对不可比较的状态用了比较运算符，或状态不在左边 |
+| E_MISSION1_EXPR_EXPOSED_TYPE | 错误 | Exposed_ 后缀不是 None/Front/Upper/Hip/HipCrouch/All |
+| E_MISSION1_EXPR_SUBCOND_UNKNOWN | 错误 | SubCondition_ 引用的 id 不存在 |
+| E_MISSION1_SCRIPT_TYPE / E_MISSION1_SCRIPT_PARAM / E_MISSION1_SCRIPT_CONTEXT | 错误 | 未知脚本类型 / 缺必填参数或参数值非法 / setCheckpoint 写在 onviolatecondition 之外 |
+| W_MISSION1_EXPR_WHITESPACE | 警告 | 表达式里有空白字符 |
+| W_MISSION1_SCRIPT_PARAM_UNKNOWN | 警告 | 脚本里有 readme 没列的参数 |
+| W_MISSION1_SELECTOR_EXTRA | 警告 | nextcheckpoint 带了与 selectortype 无关的字段 |
+| W_MISSION1_TRAVEL_IGNORED | 警告 | travelcondition 里写了 duration / reset（无效） |
+| W_MISSION1_TRAVEL_ON_FIRST | 警告 | 第一个 checkpoint 带 travelcondition（不适用） |
+| W_MISSION1_NO_DESCRIPTION | 警告 | condition 没写 description，玩家看不到任务文字 |
+| W_MISSION1_UNKNOWN_FIELD | 警告 | 出现 readme 没列的字段（可能是拼写错误或写错了位置） |
+| W_COORD_PLACEHOLDER | 警告 | 区域（sphere / cylinder / cuboid）或带坐标的脚本（dropItem / collectItem / setPlayerPosition）的坐标全是 0 —— 这是占位值；每个全 0 的位置各出一条 |
+
+### COORD / NUMERIC —— 占位坐标与数值状态（阶段 2 新增；只出警告和 needsInGame，不拦）
+| 码 | 级别 | 含义 |
+|---|---|---|
+| N_COORD_UNTESTED | 进游戏 | 任务文件里有占位坐标（对应 W_COORD_PLACEHOLDER）：进游戏前用 F9 读取真实坐标并替换，否则区域 / 掉落物会落在舞台原点 |
+| N_MISSION1_NUMERIC_BOOL | 进游戏 | 数值状态（Detection、Rank、Stamina、HeartRate、Moisture、Ecstasy 等）被直接当布尔条件用（不带比较运算符，含 `!` 取反，如 `Detection`、`!Detection`）；这种写法是否生效未实测，推荐写成 `Detection<阈值` |
+
+### TOOL / LOG —— 校验器与日志判读
+| 码 | 级别 | 含义 |
+|---|---|---|
+| E_TOOL_PACK_DIR | 工具 | 包目录不存在或不是目录 |
+| E_TOOL_IO / E_TOOL_SCHEMA / E_TOOL_ENV / E_TOOL_JSONSCHEMA | 工具 | 读写失败 / schema 文件读不到 / 环境变量值非法 / 没装 jsonschema（先跑 doctor.py） |
+| E_TOOL_REPORT_DIR / E_TOOL_REPORT_WRITE | 工具 | 报告目录在包目录里面（不允许）/ 报告写不进去 |
+| N_LOG_NO_EVIDENCE / N_LOG_INCOMPLETE / N_LOG_LINES_UNVERIFIED | 进游戏 | 日志里没有该格式的特征行 / 日志没有 Chainloader 完成行（没跑到最后） / 结论依赖未实测的特征行 |

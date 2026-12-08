@@ -1,0 +1,37 @@
+{
+  "title": "用例任务",
+  "listmission": true,
+  "addtitleinlist": true,
+  "addtitleinpanel": false,
+  "zones": [
+    {
+      "id": "z1",
+      "areas": [
+        {
+          "type": "sphere",
+          "stage": "Park",
+          "x": 12.5,
+          "y": 0,
+          "z": -3,
+          "r": 5
+        }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "zone": "z1",
+      "condition": {
+        "description": "在公园里蹲下 3 秒",
+        "duration": 3,
+        "condition": "Crouching"
+      }
+    }
+  ],
+  "subconditions": [
+    {
+      "id": "a b",
+      "condition": "Naked"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "$placeholder": "任务 v2 的 meta.json 骨架（本原型期未实现，未实测）。字段来自公开资料（v2 插件文档），未实测：title / description 可为字符串或按语言的对象；settings 的 type 可为 Label / Integer / Float / Boolean / String / Enum；defaultactive 控制默认是否激活。 "$placeholder" 这个键只是说明，正式生成时删掉。",
+  "title": "任务标题",
+  "description": "一句话描述",
+  "defaultactive": true,
+  "settings": []
+}

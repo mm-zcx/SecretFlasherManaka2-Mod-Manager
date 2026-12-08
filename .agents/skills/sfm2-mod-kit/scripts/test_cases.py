@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""test_cases.py —— 跑 schemas/mod-json/cases/ 用例集，逐个断言校验器输出符合 cases.json 的预期。
+
+用法（在本文件所在目录下执行；工作目录可以是任何地方）：
+    py -3.12 <skill目录>/scripts/test_cases.py [--cases <用例目录>] [--json] [--no-cli]
+
+断言内容：
+  1. cases.json 与 valid/ invalid/ 目录一一对应（目录都在清单里、清单里的目录都存在且含 mod.json）。
+  2. kind=valid 的用例：ok=true，且 warnings / needsInGame 里必须出现 expect.warnings / expect.needsInGame 列出的码（允许别的项）。
+  3. kind=invalid 的用例：ok=false，且 errors 的码集合恰等于 expect.errors（不多不少）。
+  4. 打包进 skill 的 schema 副本与仓库 schemas/mod-json/v1.schema.json 一致（仓库存在时）。
+  5. 命令行方式跑 3 个代表用例（--no-cli 跳过）：退出码 0/1、stdout 是 JSON、报告写在包目录之外。
+
+退出码：0 全部通过；1 有失败；2 工具自身错误（找不到用例、清单损坏）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+sys.dont_write_bytecode = True  # 导入同目录模块时不写 __pycache__
+import tempfile
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from packutil import Finding, skill_dir  # noqa: E402
+from validate_mod import load_schema, validate_pack  # noqa: E402
+
+
+def default_cases_dir() -> Path:
+    env = os.environ.get("SFM2_CASES_DIR")
+    if env:
+        return Path(env)
+    return Path(skill_dir(), "..", "..", "..", "schemas", "mod-json", "cases").resolve()
+
+
+def load_manifest(cases_dir: Path) -> tuple[dict[str, Any], list[str]]:
+    problems: list[str] = []
+    mpath = cases_dir / "cases.json"
+    if not mpath.is_file():
+        return {}, [f"缺少 {mpath}"]
+    try:
+        manifest = json.loads(mpath.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        return {}, [f"cases.json 解析失败：{exc}"]
+    if not isinstance(manifest.get("cases"), list) or not manifest["cases"]:
+        return {}, ["cases.json 没有 cases 数组"]
+    return manifest, problems
+
+
+def check_dirs(cases_dir: Path, cases: list[dict[str, Any]]) -> list[str]:
+    problems: list[str] = []
+    listed = {c["dir"].replace(os.sep, "/") for c in cases}
+    for sub in ("valid", "invalid"):
+        root = cases_dir / sub
+        if not root.is_dir():
+            problems.append(f"缺少目录 {root}")
+            continue
+        for d in sorted(p for p in root.iterdir() if p.is_dir()):
+            rel = f"{sub}/{d.name}"
+            if rel not in listed:
+                problems.append(f"目录 {rel} 不在 cases.json 里（每个用例目录都必须登记预期）")
+    for c in cases:
+        d = cases_dir / c["dir"]
+        if not (d / "mod.json").is_file():
+            problems.append(f"{c['dir']} 缺 mod.json")
+        if c["dir"].split("/")[0] != c["kind"]:
+            problems.append(f"{c['dir']} 的 kind={c['kind']} 与所在子目录不符")
+        exp = c.get("expect")
+        if not isinstance(exp, dict) or not isinstance(exp.get("ok"), bool):
+            problems.append(f"{c['dir']} 的 expect 缺 ok")
+        if not exp.get("ok") and not exp.get("errors"):
+            problems.append(f"{c['dir']} 预期失败却没有列 errors")
+    return problems
+
+
+def judge_case(result: dict, case: dict[str, Any]) -> list[str]:
+    exp = case["expect"]
+    problems: list[str] = []
+    got_errors = sorted({f["code"] for f in result["errors"]})
+    got_warnings = {f["code"] for f in result["warnings"]}
+    if result["ok"] != exp["ok"]:
+        problems.append(f"ok 应为 {exp['ok']}，实际 {result['ok']}")
+    want_errors = sorted(exp.get("errors", []))
+    if got_errors != want_errors:
+        problems.append(f"errors 应为 {want_errors}，实际 {got_errors}")
+    missing = [w for w in exp.get("warnings", []) if w not in got_warnings]
+    if missing:
+        problems.append(f"缺少应有的警告 {missing}")
+    got_needs = {n["code"] for n in result.get("needsInGame", [])}
+    missing_n = [n for n in exp.get("needsInGame", []) if n not in got_needs]
+    if missing_n:
+        problems.append(f"缺少应有的 needsInGame 条目 {missing_n}")
+    return problems
+
+
+def run_cli(cases_dir: Path, picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """用子进程按真实命令行跑 3 个用例：验证退出码、stdout JSON、报告落在包目录之外。"""
+    out = []
+    with tempfile.TemporaryDirectory(prefix="sfm2-cases-") as tmp:
+        report_dir = Path(tmp) / "reports"
+        for case in picks:
+            proc = subprocess.run(
+                [sys.executable, str(HERE / "validate_mod.py"), str(cases_dir / case["dir"]),
+                 "--report-dir", str(report_dir)],
+                capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            row: dict[str, Any] = {"id": case["id"], "exitCode": proc.returncode, "problems": []}
+            want_exit = 0 if case["expect"]["ok"] else 1
+            if proc.returncode != want_exit:
+                row["problems"].append(f"退出码应为 {want_exit}，实际 {proc.returncode}；stderr={proc.stderr.strip()[:300]}")
+            try:
+                data = json.loads(proc.stdout)
+                row["ok"] = data["ok"]
+                if data["ok"] != case["expect"]["ok"]:
+                    row["problems"].append("stdout JSON 的 ok 与预期不符")
+                for key in ("errors", "warnings", "needsInGame", "checksRun"):
+                    if key not in data:
+                        row["problems"].append(f"stdout JSON 缺字段 {key}")
+                rep = data.get("report") or {}
+                for key in ("json", "markdown"):
+                    p = rep.get(key)
+                    if not p or not Path(p).is_file():
+                        row["problems"].append(f"报告文件 {key} 未写出：{p}")
+                    elif Path(cases_dir / case["dir"]).resolve() in Path(p).resolve().parents:
+                        row["problems"].append(f"报告写进了包目录：{p}")
+            except ValueError as exc:
+                row["problems"].append(f"stdout 不是 JSON：{exc}；stdout={proc.stdout[:200]!r}")
+            out.append(row)
+    return out
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description="跑 mod.json 校验用例集")
+    ap.add_argument("--cases", help="用例目录（默认：仓库 schemas/mod-json/cases，或环境变量 SFM2_CASES_DIR）")
+    ap.add_argument("--json", action="store_true", help="只输出 JSON")
+    ap.add_argument("--no-cli", action="store_true", help="跳过子进程命令行检查")
+    args = ap.parse_args()
+
+    cases_dir = Path(args.cases).resolve() if args.cases else default_cases_dir()
+    manifest, problems = load_manifest(cases_dir)
+    if problems:
+        print(json.dumps({"ok": False, "tool": "test_cases", "problems": problems}, ensure_ascii=False, indent=2))
+        return 2
+    cases = manifest["cases"]
+    problems += check_dirs(cases_dir, cases)
+    if problems:
+        print(json.dumps({"ok": False, "tool": "test_cases", "problems": problems}, ensure_ascii=False, indent=2))
+        return 2
+
+    rows: list[dict[str, Any]] = []
+    failures = 0
+    for case in cases:
+        try:
+            result = validate_pack(str(cases_dir / case["dir"]))
+        except Exception as exc:  # noqa: BLE001 —— 校验器崩溃也算失败
+            result = {"ok": False, "errors": [], "warnings": [], "needsInGame": [], "crash": repr(exc)}
+        case_problems = judge_case(result, case)
+        if "crash" in result:
+            case_problems.append("校验器崩溃：" + result["crash"])
+        failures += bool(case_problems)
+        rows.append({"id": case["id"], "kind": case["kind"], "dir": case["dir"], "passed": not case_problems, "problems": case_problems})
+        if not args.json:
+            print(("PASS " if not case_problems else "FAIL ") + f"{case['kind']:7} {case['id']:36}"
+                  + (("   " + "; ".join(case_problems)) if case_problems else ""))
+
+    # schema 副本同步
+    schema_sync: dict[str, Any] = {"ok": True}
+    try:
+        _schema, info = load_schema(None)
+        repo_schema = Path(skill_dir(), "..", "..", "..", "schemas", "mod-json", "v1.schema.json").resolve()
+        if info.get("source") == "repo":
+            same = repo_schema.read_bytes() == (HERE / "schema" / "mod-json-v1.schema.json").read_bytes()
+            schema_sync = {"ok": same, "repo": str(repo_schema), "bundled": str(HERE / "schema" / "mod-json-v1.schema.json")}
+        else:
+            schema_sync = {"ok": True, "note": "仓库里没有 schemas/mod-json/v1.schema.json，跳过比对"}
+    except Exception as exc:  # noqa: BLE001
+        schema_sync = {"ok": False, "error": repr(exc)}
+    if not schema_sync["ok"]:
+        failures += 1
+
+    cli_rows: list[dict[str, Any]] = []
+    if not args.no_cli:
+        picks = [cases[0]]
+        picks += [next(c for c in cases if not c["expect"]["ok"])]
+        picks += [next(c for c in cases if "warnings" in c["expect"])]
+        cli_rows = run_cli(cases_dir, picks)
+        failures += sum(1 for r in cli_rows if r["problems"])
+
+    summary = {
+        "ok": failures == 0,
+        "tool": "test_cases",
+        "casesDir": str(cases_dir),
+        "total": len(cases),
+        "valid": sum(1 for c in cases if c["kind"] == "valid"),
+        "invalid": sum(1 for c in cases if c["kind"] == "invalid"),
+        "failed": failures,
+        "schemaSync": schema_sync,
+        "cli": cli_rows,
+        "cases": rows,
+    }
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+    else:
+        for r in cli_rows:
+            print(("PASS " if not r["problems"] else "FAIL ") + f"cli     {r['id']:36} exit={r['exitCode']}"
+                  + (("   " + "; ".join(r["problems"])) if r["problems"] else ""))
+        print(("PASS " if schema_sync["ok"] else "FAIL ") + "schema  打包副本 == 仓库 schemas/mod-json/v1.schema.json"
+              + ("" if schema_sync["ok"] else "   " + str(schema_sync)))
+        print(f"\n{summary['total']} cases（valid {summary['valid']} / invalid {summary['invalid']}），失败 {failures}")
+    return 0 if failures == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

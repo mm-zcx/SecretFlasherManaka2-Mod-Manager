@@ -21,7 +21,7 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 ## 规则
 
 1. **先加用例，再改实现**：校验器要新增或修改一条规则，先在这里加一个能暴露它的用例（invalid 写预期错误码，valid 写预期警告 / needsInGame 码），再改 `validate_mod.py`，然后跑 `test_cases.py` 到全绿。
-2. 用例只针对**一条**规则（错误码）；`warnings` / `needsInGame` 则把这个用例在当前校验器下**实际出现**的码完整列出来（2026-12-08 按校验器 0.2.0 回填，含顺带触发的警告）。断言仍是 must-include：少发任何一个列出的码，`test_cases.py` 就变红；多发不会。规则有意变更时期望要跟着更新，更新前先确认变化是有意的。
+2. 用例只针对**一条**规则（错误码）；`warnings` / `needsInGame` 则把这个用例在当前校验器下**实际出现**的码完整列出来（2026-12-08 按校验器 0.2.0 回填，含顺带触发的警告；升到 0.2.1 后重跑 103/103，输出未变）。断言仍是 must-include：少发任何一个列出的码，`test_cases.py` 就变红；多发不会。规则有意变更时期望要跟着更新，更新前先确认变化是有意的。
 3. 错误码的命名规律与含义见 `.agents/skills/sfm2-mod-kit/references/error-codes.md`。
 4. 期望值由实测结果**核对后**写入，不是为了变绿而放宽：若某个用例的实际结果与规范条款不符，先改用例或提疑问，不改期望去迁就实现。
 
@@ -33,6 +33,7 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 | `valid/mission-v1-host-dep` | valid | ok=true | 合法边界：depends 显式写宿主插件 | §7 显式声明宿主插件依赖 + README → 需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `valid/plugins-only` | valid | ok=true | 合法边界：只带 plugins（单 DLL） | §3 plugins 非空、content 为空数组（边界） → W_PLUGIN_HARD_DEP_HEURISTIC；需进游戏：N_PLUGIN_DEPS_UNREAD |
 | `valid/plugins-dir` | valid | ok=true | 合法边界：plugins 条目指向目录 | §3 plugins[].path 指向含 DLL 的目录 → W_PLUGIN_HARD_DEP_HEURISTIC；需进游戏：N_PLUGIN_DEPS_UNREAD |
+| `valid/ok-plugin-toml` | valid | ok=true | 合法边界：plugins/ 目录含 .toml 随行文件 | §4 plugins/ 目录允许 .toml 随行文件（发现并修正：白名单里的 toml 缺点号） → W_PLUGIN_HARD_DEP_HEURISTIC；需进游戏：N_PLUGIN_DEPS_UNREAD |
 | `valid/name-64-chars` | valid | ok=true | 合法边界：name 恰好 64 字符 | §3 name 每种语言 1–64 字符（上边界） → W_DEP_HOST_NOT_DECLARED；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `valid/more-actions-config` | valid | ok=true | 合法边界：more-actions 纯配置（path 在 plugins/…/Actions/ 下） | §4 more-actions：plugins/ 下的目录 + action.json，不单独链接 → 需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `valid/texture-pack` | valid | ok=true | 合法边界：texture-replacer 目录 | §4 texture-replacer：目录 + 子目录 + texture_00_<crc32>_.png → W_REDLINE_ASSETS_PROVENANCE；需进游戏：N_CONTENT_HOST、N_CONTENT_NOT_CHECKED、N_CONTENT_PLAYTEST |
@@ -93,6 +94,7 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 | `invalid/missing-save-risk` | invalid | ok=false | 红线二 saveRisk 必填 | 红线 2 saveRisk 必填 → E_REDLINE_SAVERISK_MISSING；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/filetype-not-allowed` | invalid | ok=false | 红线三/§4 content 目录含 §4 未列出的文件类型 | 红线机检：内容目录里出现白名单之外的文件类型 → E_FILETYPE_NOT_ALLOWED；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/plugin-filetype-not-allowed` | invalid | ok=false | §4 plugins/ 目录含不允许的文件类型 | 红线机检：plugins/ 里出现白名单之外的文件类型 → E_FILETYPE_NOT_ALLOWED；需进游戏：N_PLUGIN_DEPS_UNREAD |
+| `invalid/filetype-bytes-not-allowed` | invalid | ok=false | §4 plugins/ 目录含不允许的文件类型（.bytes） | A5 定案：plugins/ 目录里出现 .bytes（白名单不含 .bytes） → E_FILETYPE_NOT_ALLOWED；需进游戏：N_PLUGIN_DEPS_UNREAD、N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/icon-not-png` | invalid | ok=false | §2 icon.png 不是合法 PNG | §2 icon.png 不是 PNG → E_ICON_INVALID；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/name-too-long` | invalid | ok=false | §3 name 单项超过 64 字符 | §3 name 每种语言不超过 64 字符（规范文字；schema 允许 500，见疑问） → E_MANIFEST_NAME_LENGTH；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/bundle-bad` | invalid | ok=false | §4 bundle 文件头校验 | §4 bundle 头：版本 / 修订号 / 大小字段 → E_BUNDLE_HEADER；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |

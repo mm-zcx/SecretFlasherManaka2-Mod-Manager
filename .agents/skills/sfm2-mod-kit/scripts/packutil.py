@@ -12,7 +12,7 @@ import json
 import os
 from typing import Any
 
-SKILL_VERSION = "0.2.0"
+SKILL_VERSION = "0.2.1"
 MAX_MANIFEST_BYTES = 64 * 1024  # mod-json-v1 §6：mod.json 超过 64KB 为错误
 NAME_MAX_CHARS = 64             # mod-json-v1 §3：name 每个语言 1–64 字符
 KNOWN_GAME_VERSION = "1.1.3"    # 本规范适用的游戏版本（仅用于提示，不是硬规则）
@@ -101,7 +101,7 @@ MANIFEST_KNOWN_KEYS = [
 ROOT_FILES = {"mod.json", "README.md", "icon.png"}
 PLUGIN_DIR_EXTS = [
     ".dll", ".json", ".bundle", ".md", ".txt", ".ttf", ".otf", ".png", ".jpg", ".jpeg",
-    ".xml", ".cfg", ".config", "toml", ".csv", ".wav", ".ogg", ".mp3", ".bytes",
+    ".xml", ".cfg", ".config", ".toml", ".csv", ".wav", ".ogg", ".mp3",
 ]
 BUNDLE_REVISIONS = {"2022.3.62f2", "2022.3.62f2c1"}  # mod-json-v1 §4 静态检查
 SYSTEM_JUNK = {"thumbs.db", ".ds_store", "desktop.ini"}

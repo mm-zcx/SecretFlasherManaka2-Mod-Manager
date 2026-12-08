@@ -18,5 +18,5 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -GameDir "D:/AppPath/sfm2-pro
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| hello.dll（10 处拷贝） | 5632 字节 | `b1321ac0f3ce7083e20b2f0c0d6e4d7647de563523783c80d61dd3af9033cd5e` |
+| hello.dll（12 处拷贝） | 5632 字节 | `b1321ac0f3ce7083e20b2f0c0d6e4d7647de563523783c80d61dd3af9033cd5e` |
 | other.dll（2 处拷贝） | 5632 字节 | `ba7386d7683ad713b459347823d1fb586b414a4f95b1d1c266ea16f6a0b12dac` |

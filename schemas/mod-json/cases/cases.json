@@ -71,6 +71,23 @@
       }
     },
     {
+      "id": "ok-plugin-toml",
+      "kind": "valid",
+      "dir": "valid/ok-plugin-toml",
+      "purpose": "§4 plugins/ 目录允许 .toml 随行文件（发现并修正：白名单里的 toml 缺点号）",
+      "covers": "合法边界：plugins/ 目录含 .toml 随行文件",
+      "expect": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD"
+        ]
+      }
+    },
+    {
       "id": "name-64-chars",
       "kind": "valid",
       "dir": "valid/name-64-chars",
@@ -1167,6 +1184,28 @@
         ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
+        ]
+      }
+    },
+    {
+      "id": "filetype-bytes-not-allowed",
+      "kind": "invalid",
+      "dir": "invalid/filetype-bytes-not-allowed",
+      "purpose": "A5 定案：plugins/ 目录里出现 .bytes（白名单不含 .bytes）",
+      "covers": "§4 plugins/ 目录含不允许的文件类型（.bytes）",
+      "expect": {
+        "ok": false,
+        "errors": [
+          "E_FILETYPE_NOT_ALLOWED"
+        ],
+        "warnings": [
+          "W_DEP_HOST_NOT_DECLARED",
+          "W_PLUGIN_HARD_DEP_HEURISTIC"
+        ],
+        "needsInGame": [
+          "N_PLUGIN_DEPS_UNREAD",
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
         ]
       }
     },

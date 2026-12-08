@@ -27,10 +27,12 @@ $casesRoot = Split-Path -Parent $PSScriptRoot
 $helloTargets = @(
   'invalid/bad-plugin-path-prefix/plugins/hello.dll',
   'invalid/dep-cycle/plugins/hello.dll',
+  'invalid/filetype-bytes-not-allowed/plugins/hello/hello.dll',
   'invalid/plugin-filetype-not-allowed/plugins/hello.dll',
   'invalid/plugin-guid-mismatch/plugins/hello.dll',
   'invalid/plugin-version-mismatch/plugins/hello.dll',
   'valid/mixed-plugins-and-content/plugins/hello.dll',
+  'valid/ok-plugin-toml/plugins/hello/hello.dll',
   'valid/plugins-dir/plugins/hello/hello.dll',
   'valid/plugins-only/plugins/hello.dll',
   'valid/warn-plugin-dir-multiple-dll/plugins/hello/hello.dll',

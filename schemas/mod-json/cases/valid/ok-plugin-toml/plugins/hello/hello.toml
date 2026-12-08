@@ -1,0 +1,3 @@
+# validator test case: a .toml companion file next to a plugin DLL is an allowed file type
+[plugin]
+enabled = true

@@ -11,7 +11,8 @@
      expect.notWarnings / expect.notNeedsInGame（可选）列出的码则一个都不许出现（「不发」方向，钉住修过的误报）。
   3. kind=invalid 的用例：ok=false，且 errors 的码集合恰等于 expect.errors（不多不少）。
   4. 打包进 skill 的 schema 副本与仓库 schemas/mod-json/v1.schema.json 一致（仓库存在时）。
-  5. 命令行方式跑 3 个代表用例（--no-cli 跳过）：退出码 0/1、stdout 是 JSON、报告写在包目录之外。
+  5. 命令行方式跑 3 个代表用例，外加一条工具自损自测（--no-cli 都跳过）：用例退出码 0/1、stdout 是 JSON、报告写在包目录之外；
+     mod.json 被独占 / 不可读时 validate_mod.py 必须以 E_TOOL_IO、退出码 2 收场，且不带任何校验结论（阶段 1h，L7 / C1）。
   6. 错误码登记表 references/error-codes.md（#3 定案 L15；阶段 1g 起是 skill 校验器与启动器共用的登记表）：
      skill 校验器会发出的每个码（validate_mod.py / mission_v1.py / judge_log.py 里的码字面量与动态前缀）都在表里，
      且发出方写的是 skill 或 两边；发出方写 skill / 两边 的码 skill 校验器都必须会发；发出方写「启动器」的码不比对
@@ -23,9 +24,11 @@ from __future__ import annotations
 
 import argparse
 import ast
+import ctypes
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 sys.dont_write_bytecode = True  # 导入同目录模块时不写 __pycache__
@@ -35,7 +38,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from packutil import Finding, skill_dir  # noqa: E402
+from packutil import Finding, SKILL_VERSION, skill_dir  # noqa: E402
 from validate_mod import load_schema, validate_pack  # noqa: E402
 
 
@@ -156,6 +159,72 @@ def run_cli(cases_dir: Path, picks: list[dict[str, Any]]) -> list[dict[str, Any]
                 row["problems"].append(f"stdout 不是 JSON：{exc}；stdout={proc.stdout[:200]!r}")
             out.append(row)
     return out
+
+
+def make_unreadable(path: Path) -> Any:
+    """把文件弄成「别的进程读不了」，返回用完要调用的放掉函数（Windows：独占句柄；POSIX：chmod 0）。弄不成时抛 OSError。"""
+    if os.name == "nt":
+        from ctypes import wintypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                    wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+        k32.CreateFileW.restype = wintypes.HANDLE
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = k32.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)  # GENERIC_READ，不共享，OPEN_EXISTING
+        if handle in (None, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFF):
+            raise OSError(ctypes.get_last_error(), "CreateFileW 拿不到独占句柄")
+        return lambda: k32.CloseHandle(handle)
+    os.chmod(path, 0)
+    try:
+        with open(path, "rb"):
+            pass
+    except OSError:
+        return lambda: os.chmod(path, 0o644)
+    os.chmod(path, 0o644)
+    raise OSError("chmod 0 之后文件仍然读得了（root？）")
+
+
+def run_tool_io(cases_dir: Path, case: dict[str, Any]) -> dict[str, Any]:
+    """命令行自测（工具自损，L7 / C1）：mod.json 被独占（Windows）或不可读（POSIX）时，validate_mod.py 必须按工具自损收场：
+    stdout 是 ok=false 的 JSON，errors 里只有 E_TOOL_IO 这一条工具码、不带任何校验结论，退出码 2（不是 1）。
+    所处环境弄不成「读不了」时（如 POSIX 下以 root 运行）记 skipped，不算失败。"""
+    row: dict[str, Any] = {"id": "tool-io-locked", "exitCode": None, "problems": [], "skipped": None}
+    with tempfile.TemporaryDirectory(prefix="sfm2-tool-io-") as tmp:
+        pack = Path(tmp) / "pack"
+        shutil.copytree(cases_dir / case["dir"], pack)
+        try:
+            release = make_unreadable(pack / "mod.json")
+        except OSError as exc:
+            row["skipped"] = "无法把 mod.json 弄成读不了：" + str(exc)
+            return row
+        try:
+            proc = subprocess.run([sys.executable, str(HERE / "validate_mod.py"), str(pack), "--no-report"],
+                                  capture_output=True, text=True, encoding="utf-8",
+                                  env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        finally:
+            release()
+        row["exitCode"] = proc.returncode
+        if proc.returncode != 2:
+            row["problems"].append("退出码应为 2（工具自损），实际 " + str(proc.returncode))
+        try:
+            data = json.loads(proc.stdout)
+        except ValueError as exc:
+            row["problems"].append("stdout 不是 JSON：" + str(exc) + "；stdout=" + repr(proc.stdout[:200]))
+            return row
+        if data.get("ok") is not False:
+            row["problems"].append("stdout JSON 的 ok 应为 false")
+        found = [(e.get("code"), e.get("severity")) for e in data.get("errors") or []]
+        if found != [("E_TOOL_IO", "error")]:
+            row["problems"].append("errors 应只有 E_TOOL_IO 一条工具错误，实际 " + repr(found))
+        for key in ("warnings", "needsInGame", "checksRun"):
+            if data.get(key) != []:
+                row["problems"].append("工具自损时 " + key + " 应为空，实际 " + repr(data.get(key)))
+        if "report" in data:
+            row["problems"].append("工具自损时不应写报告")
+        if (data.get("validator") or {}).get("version") != SKILL_VERSION:
+            row["problems"].append("工具自损输出的 validator.version 与 SKILL_VERSION 不一致")
+    return row
 
 
 CODE_RE = re.compile(r"^[EWN]_[A-Z0-9]+(?:_[A-Z0-9]+)*$")  # 整串是码；以 _ 结尾的只是前缀
@@ -323,12 +392,19 @@ def main() -> int:
         failures += 1
 
     cli_rows: list[dict[str, Any]] = []
+    cli_skipped: list[str] = []
     if not args.no_cli:
         picks = [cases[0]]
         picks += [next(c for c in cases if not c["expect"]["ok"])]
         picks += [next(c for c in cases if "warnings" in c["expect"])]
         cli_rows = run_cli(cases_dir, picks)
         failures += sum(1 for r in cli_rows if r["problems"])
+        tool_io = run_tool_io(cases_dir, cases[0])
+        if tool_io["skipped"]:
+            cli_skipped.append(tool_io["id"] + "：" + tool_io["skipped"])
+        else:
+            cli_rows.append(tool_io)
+            failures += 1 if tool_io["problems"] else 0
 
     summary = {
         "ok": failures == 0,
@@ -342,6 +418,7 @@ def main() -> int:
         "schemaSync": schema_sync,
         "errorCodesDoc": codes_doc,
         "cli": cli_rows,
+        "cliSkipped": cli_skipped,
         "cases": rows,
     }
     if args.json:
@@ -350,6 +427,8 @@ def main() -> int:
         for r in cli_rows:
             print(("PASS " if not r["problems"] else "FAIL ") + f"cli     {r['id']:36} exit={r['exitCode']}"
                   + (("   " + "; ".join(r["problems"])) if r["problems"] else ""))
+        for text in cli_skipped:
+            print("SKIP cli     " + text)
         print(("PASS " if schema_sync["ok"] else "FAIL ") + "schema  打包副本 == 仓库 schemas/mod-json/v1.schema.json"
               + ("" if schema_sync["ok"] else "   " + str(schema_sync)))
         by = codes_doc.get("byEmitter") or {}

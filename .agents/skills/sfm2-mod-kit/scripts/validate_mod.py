@@ -6,7 +6,7 @@
                                         [--schema <v1.schema.json>] [--game-version 1.1.3]
 
 stdout 输出一份 JSON：{ok, errors[], warnings[], needsInGame[], checksRun[], validator{}}；
-退出码：0 = 0 错误；1 = 有错误；2 = 工具自身失败（参数错、jsonschema 缺失、报告目录在包内等）。
+退出码：0 = 0 错误；1 = 有错误；2 = 工具自身失败（参数错、mod.json 读不了 E_TOOL_IO、报告目录在包内、jsonschema 缺失等）。
 报告写到包目录之外的 reports/（默认 <包目录>/../reports/），不改动包目录。
 错误码：E_错误 / W_警告 / N_需进游戏或用户确认，后接 区域.名称，全部登记在 references/error-codes.md。
 """
@@ -58,6 +58,10 @@ LANG_RE = re.compile(r"^([A-Za-z]{2,3})(?:-([A-Za-z]{4}))?(?:-([A-Za-z]{2}|\d{3}
 
 class ToolError(Exception):
     """工具自身失败（退出码 2）。"""
+
+
+class ToolIoError(Exception):
+    """mod.json 自身读不了（被别的进程独占、拒绝访问等）：工具自损，退出码 2，不是包的问题（L7 / C1）。"""
 
 
 # ---------------------------------------------------------------------------
@@ -204,8 +208,10 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
         return _finish(result, None)
     data, problems = read_json_strict(manifest_path, MAX_MANIFEST_BYTES)
     for code, message in problems:
-        errors.append(err({"ENCODING": "E_MANIFEST_ENCODING", "SIZE": "E_MANIFEST_SIZE", "SYNTAX": "E_MANIFEST_JSON", "DUP_KEY": "E_MANIFEST_DUP_KEY",
-                           "IO": "E_TOOL_IO"}.get(code, "E_MANIFEST_JSON"), M, message))
+        if code == "IO":  # 工具自损（L7 / C1）：不是包的问题，不进校验 errors，由 main 转成 E_TOOL_IO、退出码 2
+            raise ToolIoError("读 mod.json 时系统 I/O 失败：" + message + "；不是包的问题")
+        errors.append(err({"ENCODING": "E_MANIFEST_ENCODING", "SIZE": "E_MANIFEST_SIZE", "SYNTAX": "E_MANIFEST_JSON",
+                           "DUP_KEY": "E_MANIFEST_DUP_KEY"}.get(code, "E_MANIFEST_JSON"), M, message))
     if data is None:
         return _finish(result, None)
     if not isinstance(data, dict):
@@ -689,8 +695,10 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         result = validate_pack(args.pack_dir, args.schema, args.game_version)
-    except ToolError as exc:
-        return fail("E_TOOL_" + ("SCHEMA" if "schema" in str(exc) else "ENV"), str(exc))
+    except ToolIoError as exc:
+        return fail("E_TOOL_IO", str(exc))
+    except ToolError as exc:  # 两个字面量写死：不再有 E_TOOL_ 动态前缀，E_TOOL_ARGS（启动器发）才不会被第 6 项当成 skill 会发
+        return fail("E_TOOL_SCHEMA" if "schema" in str(exc) else "E_TOOL_ENV", str(exc))
     except ImportError as exc:
         return fail("E_TOOL_JSONSCHEMA", str(exc))
     if not args.no_report:

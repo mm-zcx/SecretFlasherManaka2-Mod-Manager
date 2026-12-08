@@ -165,3 +165,46 @@ pocfx.bundle（375KB）：GameObject×10 + ParticleSystem×10 + Shader×1 + Mate
 - additive 加载在 1.1.3 + be.793 上零补丁可用性仍未实测（不运行 exe）——但两个在市加载器（SfmPoC v1.0.2、SFM_CustomStage v1.0.1）在玩家环境跑通是该路径的强先例。
 - 包内场景与内置场景同名时的行为：实测包全部避开内置名（PoCScene/OfficeMap/SFM_Subway），作者显然靠命名约定规避，规则本身未测。
 - Shader：izakaya 带 5 个、subway 带 2 个 Shader，未逐个核对许可来源；两图 LightmapSettings 均 None → 无随包 lightmap 纹理（实时光 + LightProbes），NavMeshData 确认随包——修正旧笔记「光照随包」的笼统推断。
+
+## 补充（2026-12-08 落点核实）
+
+### A. sfmpoc-map 落点
+
+**结论：地图目录 = `BepInEx/plugins/SfmPoC/Maps/<mapId>/`，即插件目录（SfmPoC.dll 所在目录）下的 `Maps/` 子目录；加载器不写死 BepInEx 绝对路径。**【文档明示 + DLL 字符串佐证】
+
+- 指南原文（MAP_DEV_GUIDE_EN.md:62-65）："Install by placing the whole folder at: `BepInEx/plugins/SfmPoC/Maps/<mapId>/`"；EN.md:70 "The loader scans `Maps/*/map.json`"；EN.md:361-375 同样写 `BepInEx/plugins/SfmPoC/Maps/mymap/`。【文档明示】
+- DLL 字符串佐证：SfmPoC.dll 含 `Maps`、`map.json`、`MapDirectory`、`Combine`（路径拼接），**不含** `BepInEx\\plugins` 拼接串，也没有任何固定绝对路径字面量 → 相对自身目录解析；与包内实际布局一致（SfmPoC_v1.0.2 里 SfmPoC.dll 与 Maps/ 同级）。【DLL 字符串：'Maps'、'map.json'、'MapDirectory'】
+- map.json 必填与最小字段（Maps/README.md + EN.md:377-385 最小示例）：必填 `id`（须等于目录名，EN.md:473）、`enabled`、`stageType`（全游戏唯一，重复则加载器禁用一个，EN.md:266-268）、`sceneName`（须与场景资源名完全一致，EN.md:236/359）、`sceneBundle`；可选 `missionBundle`、`thumbnail`、entrances[]、return*、entry*/exit*、npcNum* 等（EN.md:471 起字段表）。
+- 三种包形态落点差异：
+  - SfmPoC_v1.0.2：插件+地图一体分发，dll 在 `SfmPoC/SfmPoC.dll`，地图在 `SfmPoC/Maps/izakaya/`（带 mission.bundle + thumb.png，全量形态）。
+  - office_final：裸地图包 `office/`，按指南放进上述 Maps/ 下即可；带 mission.bundle；`returnY: -999.0` 表示禁用返回区。
+  - campus：裸地图包且**无 mission.bundle**（该文件可选，EN.md:40）；缩略图用自定义文件名 `campus_thumb.png`（经 map.json `thumbnail` 字段指定，不叫 thumb.png 也可）。
+
+### B. more-actions（SFMMoreActions）包内结构
+
+- 实测文件树：`SFM-Bicycle/BepInEx/plugins/SFMMoreActions/` 只有 `SFM.MoreActions.dll`、`body-bones.json`、`THIRD_PARTY_NOTICES.md`——**SFMMoreActions 目录本身没有 Actions/**；动作内容包在**另一个插件目录** `SFMBicycle/Actions/<动作名>/`（`Bicycle/action.json`、`BicycleSeatUse/action.json`；bundle 为 `bicycle-original.bundle`、`bicycle-sounds.bundle`，放 SFMBicycle 包根）。→ 加载器按各插件目录下的 `Actions` 子目录扫描，不限定宿主插件自己的目录（SFM.MoreActions.dll 无 'SFMBicycle' 字面量）。修正本笔记上文 §2 "路径 = `BepInEx/plugins/SFMMoreActions/Actions/<包名>`"：那只是 MoreActions 自带目录的惯例，实测任意 `BepInEx/plugins/<插件>/Actions/` 均被扫描。
+- action.json 实测最小形态：`Bicycle/action.json` = `{"stats":{"staminaPerSecond":0.05}}`（只写与默认不同的字段）；`BicycleSeatUse/action.json` = `{"nativeKind":"SitDildo"}`（nativeKind 实测值为游戏原版动作枚举名字符串，此前无实测样例）。两包均无 expression.json、无 bundle 引用字段 → 纯配置型动作包成立。
+- DLL 字符串佐证（SFM.MoreActions.dll）：`'*.action.json'` 与 `'.action.json'` 并存 → 除目录内 `action.json` 外还接受 `<名>.action.json` 单文件形态；`'Action folder escapes the Actions directory'` → Actions 下有路径逃逸防护；启动日志 `MORE_ACTIONS_READY version=1.7.1 packs=`、`ACTION_BUNDLES_READY actions=`。【DLL 字符串】
+- README 原句（SFMBicycle/README.zh-CN.md:13）："确认 `BepInEx/plugins/SFMBicycle/` 下有 `SFM.Bicycle.dll`、`bicycle-original.bundle`、`bicycle-sounds.bundle` 和 `Actions/`，再启动游戏。"；README.zh-CN.md:11-12：更新 MoreActions 时只需替换 `SFMMoreActions/` 下 dll 与 body-bones.json，插件目录里只留一份 dll。
+
+### D. customstage 顺带核对（只补笔记缺的）
+
+- DLL 字符串新增两条（§4.2 未记）：`'collides with the original stages (use >= 16)'` → stage.json 的 `id` 必须 ≥16 以避开原版舞台（实测 subway id=19 为数字；campus 走 SfmPoC 的 stageType "16" 同理）；`'[fast travel] cover not found: '` / `'[fast travel] cover: '` → fastTravelImage 缺失有运行时告警。【DLL 字符串：SFM_CustomStage.dll】
+- stage 目录文件清单实测：`stages/Subway/` = stage.json（含 // 注释）+ subway.bundle + cover.jpg + CREDITS.txt，与 §3.2 字段表吻合，无新增必填字段。
+- DLL 无 'CREDITS'、无 'plugins' 字面量 → 许可文件纯由包作者附上，加载器不校验；`'No stage defined in stages/*/stage.json'` 复确认 stages/*/stage.json 通配扫描。
+
+### E. 宿主加载器 GUID 核实（DLL 字符串只读扫描，8 个样本 DLL）
+
+| DLL（均在 `D:\AppPath\sfm2-downloads\extract\` 下） | 读到的 GUID 字符串 | 备注 |
+|---|---|---|
+| `SfmPoC_v1.0.2/SfmPoC.dll` | `com.sfm.poc` | 与 §4.1 一致 |
+| `SubwayStation_1.0.1/BepInEx/plugins/SFM_CustomStage/SFM_CustomStage.dll` | `local.sfm.customstage` | §4.2 原缺，补 |
+| `SFM-Bicycle/.../SFMBicycle/SFM.Bicycle.dll` | `local.sfm.bicycle`、`local.sfm.moreactions` | 后者是它依赖的宿主 |
+| `SFM-Bicycle/.../SFMMoreActions/SFM.MoreActions.dll` | `local.sfm.moreactions`、`local.sfm.vmdprobe` | `vmdprobe` 用途未查 |
+| `Collectibles/.../CollectiblesMenu.dll` | `local.gpt.collectibles` | 与 function-plugin-packages.md 一致 |
+| `cosplay/SFMCosplayLoaderMod.dll` | `com.TetoraFetora.SFMCosplayLoaderMod`（另有 `.harmony`） | 与 cosplay-loader-format.md 一致 |
+| `ManakaHubnyiUkrainian/.../Texture_Replacer_BE_il2cpp.dll` | `com.kumarin.Texture_Replacer`（另有 `.patch`） | |
+| `ManakaThaiLocalization.dll`、`HubnyiUkrainian.dll` | `com.secretflashermanaka.thailocalization`、`com.secretflashermanaka.uilocalization` | 与 translation-anim-texture-formats.md 一致 |
+
+- 方法：把 DLL 分别按 UTF-16LE（.NET 的 #US 用户字符串堆）与 Latin-1 解码后匹配点分标识符，再按主题词筛选；只读，不加载、不执行。
+- AnimReplacer 没有本地 DLL（帖内附件需登录下载），GUID 仍未核实。

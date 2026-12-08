@@ -1,6 +1,6 @@
 # mod 规范 v1：包目录与 mod.json 清单
 
-- **状态**：已定稿（票 [#20](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/20)，2026-12-08，用户逐条确认）。对照表里标「待实测」的格子由原型票（[#19](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/19) skill 原型、[#10](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/10) 启动器原型）回填。
+- **状态**：已定稿（票 [#20](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/20)，2026-12-08，用户逐条确认）。落点与宿主 GUID 已按文档与 DLL 字符串核实（2026-12-08，见 §4、§10）；仍待原型票（[#10](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/10) 启动器原型）实测的格子是「内容落点用链接读取是否被各加载器接受」。
 - **适用**：游戏 1.1.3 + BepInEx 6（IL2CPP，be.793 实测）。
 - **依据**：`docs/research/` 下的调研笔记；插件的链接加载已在本机进游戏验证（票 [#5](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/5)）。
 - **配套文件**：JSON Schema `schemas/mod-json/v1.schema.json`；示例包 `examples/plugin-hello/`、`examples/mission-pack/`。
@@ -48,7 +48,7 @@
 | `depends` | 否 | `[{ guid, version? }]` | 硬依赖，见 §7。省略 = 无。 |
 | `conflicts` | 否 | `[{ guid, reason? }]` | 不能共存的插件，见 §7。省略 = 无。 |
 | `plugins` | 是（可为空数组） | `[{ path, guid, version }]` | `path`：`plugins/` 下的目录或 dll；`guid`、`version`：该 dll 的 BepInEx 插件 GUID 与版本（从 dll 读出来核对）。 |
-| `content` | 是（可为空数组） | `[{ type, format, path, name }]` | `type`：内容类型代码；`format`：§4 对照表里的格式代码；`path`：包内目录或文件（不得在 `plugins/` 下）；`name`：落点里用的名字。 |
+| `content` | 是（可为空数组） | `[{ type, format, path, name }]` | `type`：内容类型代码；`format`：§4 对照表里的格式代码；`path`：包内目录或文件（不得在 `plugins/` 下；唯一例外是 `more-actions`，它的动作包本来就放在 `plugins/` 里）；`name`：落点里用的名字（`sfmpoc-map` 必须等于 `map.json` 的 `id`）。 |
 
 约束：`plugins` 与 `content` 至少一个非空。语言代码用 BCP-47 写法（`zh-CN`、`en`、`ja`、`th`、`uk`），比较时不区分大小写，规范写法是地区大写。
 
@@ -60,13 +60,13 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `custom-missions-v1` | mission | 一个 `.json` 文件 | 任务 JSON（title / zones / checkpoints…） | `CustomMissions/<name>.json` | `SFM_custom_mission`（Custom Missions 1.x） | 同文件名 |
 | `custom-missions-v2` | mission | 一个目录（项目） | `*.code`（UTF-8）+ 可选 `meta.json` + 资源子目录 | `CustomMissions2/<name>/` | `SFM_custom_mission_v2`（Custom Missions v2） | 同项目目录名 |
-| `sfmpoc-map` | map | 一个目录（地图） | `map.json` + `scene.bundle` + 可选 `mission.bundle`、`scene_text.json`、`thumb.png` | SfmPoC 的 `Maps/<name>/`（相对 dll 的确切位置**待实测**） | `com.sfm.poc`（SfmPoC） | `stageType`（枚举名或数字串，跨包去重）；场景名 |
-| `customstage` | map | 一个目录（关卡） | `stage.json` + `*.bundle` + 可选 `assets/props/`、`CREDITS.txt`、封面 | `BepInEx/plugins/SFM_CustomStage/stages/<name>/` | `local.sfm.customstage`（SFM_CustomStage） | 关卡 id；`templateStage` |
+| `sfmpoc-map` | map | 一个目录（地图） | `map.json`（必填 `id`＝目录名、`enabled`、`stageType`、`sceneName`、`sceneBundle`；可选 `missionBundle`、`thumbnail` 等）+ 场景 bundle + 可选任务 bundle、`scene_text.json`、缩略图 | `BepInEx/plugins/SfmPoC/Maps/<name>/`（SfmPoC 开发指南明示；`name` 必须等于 `map.json` 的 `id`） | `com.sfm.poc`（SfmPoC） | `stageType`（枚举名或数字串，全游戏唯一，跨包去重）；场景名 |
+| `customstage` | map | 一个目录（关卡） | `stage.json`（`id` ≥ 16，避开原版舞台）+ `*.bundle` + 可选 `assets/props/`、`CREDITS.txt`、封面 | `BepInEx/plugins/SFM_CustomStage/stages/<name>/` | `local.sfm.customstage`（SFM_CustomStage） | 关卡 id（≥ 16）；`templateStage` |
 | `cosplay-part` | costume | 一个目录 | `descriptor.json` + `mesh.glb` | `BepInEx/plugins/ModCosplays/<name>/` | `com.TetoraFetora.SFMCosplayLoaderMod`（Cosplay Loader） | 部件 `modelName` |
 | `cosplay-material` | costume | 一个目录 | `descriptor.json` + 贴图 PNG | `BepInEx/plugins/ModMaterials/<name>/` | 同上 | 材质名 |
 | `texture-replacer` | texture | 一个目录 | PNG；文件名形如 `texture_00_<crc32 十六进制>_.png`，可带子目录（如 `Select/<套装>/`） | `BepInEx/plugins/ModImages/<包内相对路径>` | `com.kumarin.Texture_Replacer`（Texture Replacer） | 目标相对路径 |
-| `more-actions` | animation | 一个目录（动作包） | `<名>.bundle` + 可选 `action.json`、`expression.json`、音频 | `BepInEx/plugins/SFMMoreActions/Actions/<name>/` | `local.sfm.moreactions`（MoreActions） | 动作 id；目录名 |
-| `anim-replacer` | animation | 一个目录 | 无后缀的 `animbundle` 文件 | `BepInEx/plugins/AnimReplacer/<包内相对路径>`（**待实测**） | AnimReplacer（GUID **待实测**） | 文件名 |
+| `more-actions` | animation | `plugins/` 下的一个目录（动作包） | `action.json`（只写与默认不同的字段）+ 可选 `<名>.bundle`、`expression.json`、音频 | 不另建链接：随包的 `plugins/` 整体联接进 `BepInEx/plugins/<id>/`；MoreActions 会扫描任意 `BepInEx/plugins/<插件>/Actions/<name>/` | `local.sfm.moreactions`（MoreActions） | 动作目录名 |
+| `anim-replacer` | animation | 一个目录 | 无后缀的 `animbundle` 文件 | `BepInEx/plugins/AnimReplacer/<包内相对路径>`（作者帖明示） | AnimReplacer（GUID **待补**，见 §10） | 文件名 |
 
 说明：
 
@@ -78,7 +78,7 @@
 
 - mod 包只存放在启动器的 **mod 库**（项目安装位置下的目录）。游戏副本里只出现**链接**，不出现副本：
   - 包内 `plugins/` → `<副本>/BepInEx/plugins/<id>`：一条目录联接（junction）。
-  - 每个 `content` 条目 → 该格式的落点：目录条目用目录联接，单文件条目用文件符号链接。
+  - 每个 `content` 条目 → 该格式的落点：目录条目用目录联接，单文件条目用文件符号链接（`more-actions` 除外，它随 `plugins/` 的联接一起进去）。落点的上级目录不存在时（如 `SfmPoC/Maps/`）由启动器创建并登记为自己所有。
 - **停用 / 卸载 = 删除链接**。链接指向的内容永不删除、永不改写；config、存档、进度一概不动。对 `saveRisk: true` 的 mod 停用或卸载前弹确认。
 - **所有权**：启动器记录自己创建的每一条链接。落点位置已有「不是自己创建的链接」的东西（原版文件、手放的旧插件、别的工具建的链接）→ 拒绝部署并报告，绝不覆盖。
 - **允许写入的根只有三个**：`BepInEx/plugins/`、`CustomMissions/`、`CustomMissions2/`；对照表以外的路径一律拒绝。
@@ -132,6 +132,7 @@
 
 ## 10. 尚未定案 / 留给下游
 
-- `sfmpoc-map` 的落点、`anim-replacer` 的落点与 GUID、`more-actions` 的包内结构细节 → 原型实测后回填 §4。
+- 已回填（2026-12-08 落点核实，见 `docs/research/map-loader-packages.md` 末尾补充节）：`sfmpoc-map` 落点、`more-actions` 结构、`customstage` 的 id ≥ 16、`anim-replacer` 落点。仍未定：`anim-replacer` 的宿主 GUID（没找到一手来源）→ 由 #16 定「GUID 未知时的识别方式」。
+- 内容落点用链接读取是否被各加载器接受 → 启动器原型（#10）实测。
 - 导入向导 → #6；依赖检测算法与冲突行为 → #16；skill 如何保证产出合规 → #18。
 - 示例 `examples/mission-pack/` 是结构示例，进游戏验证在 skill 原型（#19）做。

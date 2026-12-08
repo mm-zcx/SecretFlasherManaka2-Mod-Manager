@@ -142,7 +142,6 @@
         "path": {
           "type": "string",
           "maxLength": 500,
-          "pattern": "^(?!plugins/).+$",
           "allOf": [{ "$ref": "#/$defs/path" }]
         },
         "name": {
@@ -153,6 +152,9 @@
         }
       },
       "allOf": [
+        { "if": { "properties": { "format": { "const": "more-actions" } }, "required": ["format"] },
+          "then": { "properties": { "path": { "type": "string", "pattern": "^plugins/.+/Actions/[^/]+$", "description": "动作包必须放在 plugins/ 里：plugins/<子目录>/Actions/<动作名>/，随 plugins/ 的联接一起部署。" } } },
+          "else": { "properties": { "path": { "type": "string", "pattern": "^(?!plugins/).+$", "description": "内容目录不得放在 plugins/ 下（例外：more-actions 动作包）。" } } } },
         { "if": { "properties": { "format": { "enum": ["custom-missions-v1", "custom-missions-v2"] } } }, "then": { "properties": { "type": { "const": "mission" } } } },
         { "if": { "properties": { "format": { "enum": ["sfmpoc-map", "customstage"] } } }, "then": { "properties": { "type": { "const": "map" } } } },
         { "if": { "properties": { "format": { "enum": ["cosplay-part", "cosplay-material"] } } }, "then": { "properties": { "type": { "const": "costume" } } } },

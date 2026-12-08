@@ -222,3 +222,9 @@ ModImages/
 
 - https://f95zone.to/threads/secret-flasher-manaka-v1-1-3-sheablesoft.256682/post-18699499 （Ukrainian TL 帖，锚点定位偏移，需人工翻页找到正文）
 - （其余 F95 帖本次均以登录态只读打开成功，无验证码拦截）
+
+## 补充（2026-12-08 AnimReplacer 落点核实）
+
+- **落点**：本节 §2 一手证据 A（F95 AnimReplacer 帖，作者 eifthbazvfn）已明示：插件与动画数据同目录，即 `(游戏路径)\\BepInEx\\plugins\\AnimReplacer\\`（anim.dll 与无后缀 animbundle 文件并列）——落点**有一手来源**，规格表 §4 的"（待实测）"可改为该结论，无需再实测。
+- **GUID**：仍未找到一手来源。F95 帖需登录，作者称源码公开（MIT）但帖子内/公开搜索均未检索到 GitHub 仓库链接（2026-12-08 用 "SecretFlasherManaka AnimReplacer eifthbazvfn github" 等词组 web 搜索，命中的均为无关项目）。本机已改装游戏副本 plugins 目录无 AnimReplacer，无 DLL 可扫。**不猜 GUID；需登录 F95 或取得 DLL 后再补。**
+- 旁证（宿主等价性）：MoreActions 1.7.1 README 称兼容 AnimReplacer 的动画资源包（其 dll 可省略）——两个宿主消费同一种 bundle 数据，落点差异只在目录名（AnimReplacer/ 平铺 vs */Actions/ 子目录）。见 map-loader-packages.md §补充 B。

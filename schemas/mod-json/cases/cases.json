@@ -66,7 +66,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_UNDECLARED_DLL",
           "W_PACK_UNREFERENCED_FILE"
         ]
@@ -85,7 +85,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL",
           "W_PACK_UNREFERENCED_FILE"
@@ -105,7 +105,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL",
           "W_PACK_UNREFERENCED_FILE",
@@ -126,7 +126,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL",
           "W_PACK_UNREFERENCED_FILE",
@@ -281,7 +281,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL"
         ]
@@ -496,7 +496,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
+          "W_PLUGIN_DLL_DEP_UNDECLARED"
         ]
       }
     },
@@ -516,22 +516,22 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL"
         ]
       }
     },
     {
-      "id": "warn-plugin-hard-dep-heuristic",
+      "id": "warn-plugin-dll-dep-undeclared",
       "kind": "valid",
-      "dir": "valid/warn-plugin-hard-dep-heuristic",
+      "dir": "valid/warn-plugin-dll-dep-undeclared",
       "purpose": "§6 第 7 条：depends-soft.dll 的 DLL 字节里出现本包另一个插件 com.example.hello 的 GUID（[BepInDependency(..., SoftDependency)] 软依赖），depends 没写",
-      "covers": "§6 第 7 条的 Python 侧近似：DLL 字节含别的已知插件 GUID 而 depends 没写 → 警告（W_PLUGIN_HARD_DEP_HEURISTIC；纯 Python 分不清硬 / 软依赖，软依赖两边都不强制）",
+      "covers": "§6 第 7 条的 Python 侧近似：DLL 字节含别的已知插件 GUID 而 depends 没写 → 警告（W_PLUGIN_DLL_DEP_UNDECLARED；字节扫描分不清硬 / 软依赖，硬、软都报。启动器读 DLL 元数据：软依赖没声明才发同名警告，硬依赖没声明报 E_PLUGIN_HARD_DEP_UNDECLARED）",
       "expect": {
         "ok": true,
         "errors": [],
         "warnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC"
+          "W_PLUGIN_DLL_DEP_UNDECLARED"
         ],
         "needsInGame": [
           "N_PLUGIN_DEPS_UNREAD"
@@ -1135,7 +1135,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL"
         ]
@@ -1156,7 +1156,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL"
         ]
@@ -1190,7 +1190,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL"
         ]
@@ -1333,7 +1333,7 @@
           "N_PLUGIN_DEPS_UNREAD"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL"
         ]
@@ -1359,7 +1359,7 @@
           "N_CONTENT_PLAYTEST"
         ],
         "notWarnings": [
-          "W_PLUGIN_HARD_DEP_HEURISTIC",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
           "W_PLUGIN_DIR_MULTIPLE_DLL",
           "W_PLUGIN_UNDECLARED_DLL"
         ]

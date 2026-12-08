@@ -385,13 +385,15 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
                 continue
             if any(rb["guid"].encode() in raw for raw in ra["raws"]) and any(ra["guid"].encode() in raw for raw in rb["raws"]):
                 errors.append(err("E_DEP_CYCLE", f"{M}#/plugins/{ra['index']}", f"插件 {ra['guid']}（{ra['path']}）与 {rb['guid']}（{rb['path']}）的 DLL 字节里互相含对方 GUID，疑似互相依赖成环"))
-    # 硬依赖启发式：DLL 字节里出现「别的」已知 GUID（宿主插件或本包其它插件；不含它自己的 GUID）且 depends 没写 → 警告（分不清硬/软依赖）
+    # DLL 依赖未声明（字节扫描）：DLL 字节里出现「别的」已知 GUID（宿主插件或本包其它插件；不含它自己的 GUID）且 depends 没写 → 警告。
+    # 字节扫描分不清硬 / 软依赖，所以两种都报；是硬还是软要用启动器的 dllinfo 读 DLL 元数据来定（处置见 references/error-codes.md）。
     for rec in plugin_records:
         for raw in rec["raws"]:
             for g in sorted(host_guids | set(own_guids)):
                 if g != rec["guid"] and g.encode() in raw and g not in dep_guids:
-                    warnings.append(warn("W_PLUGIN_HARD_DEP_HEURISTIC", f"{M}#/plugins/{rec['index']}",
-                                         f"DLL {rec['path']} 的字节里含 GUID \"{g}\" 但 depends 没写它；若是 BepInDependency 硬依赖，启动器会按 DLL 为准补上（纯 Python 分不清硬/软依赖）"))
+                    warnings.append(warn("W_PLUGIN_DLL_DEP_UNDECLARED", f"{M}#/plugins/{rec['index']}",
+                                         f"DLL {rec['path']} 的字节里含 GUID \"{g}\" 但 depends 没写它（字节扫描分不清硬 / 软依赖）："
+                                         f"用启动器的 dllinfo 看是硬还是软——硬依赖必须写进 depends，否则启动器拒绝导入；软依赖不必写，写了就成了必装项"))
     if plugin_records:
         need("N_PLUGIN_DEPS_UNREAD", M, "§6.7：DLL 的 BepInDependency 硬依赖清单与最低版本未机检（需解析 .NET 元数据 #Blob）；启动器导入时以 DLL 为准核对")
 

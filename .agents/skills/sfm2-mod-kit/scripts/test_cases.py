@@ -12,8 +12,10 @@
   3. kind=invalid 的用例：ok=false，且 errors 的码集合恰等于 expect.errors（不多不少）。
   4. 打包进 skill 的 schema 副本与仓库 schemas/mod-json/v1.schema.json 一致（仓库存在时）。
   5. 命令行方式跑 3 个代表用例（--no-cli 跳过）：退出码 0/1、stdout 是 JSON、报告写在包目录之外。
-  6. 校验器会发出的每个码（validate_mod.py / mission_v1.py / judge_log.py 里的码字面量与动态前缀）都登记在
-     references/error-codes.md，表里也没有校验器不再发的码（#3 定案 L15）。
+  6. 错误码登记表 references/error-codes.md（#3 定案 L15；阶段 1g 起是 skill 校验器与启动器共用的登记表）：
+     skill 校验器会发出的每个码（validate_mod.py / mission_v1.py / judge_log.py 里的码字面量与动态前缀）都在表里，
+     且发出方写的是 skill 或 两边；发出方写 skill / 两边 的码 skill 校验器都必须会发；发出方写「启动器」的码不比对
+     （启动器那边的码以启动器源码为准，这项机检只比对 skill 脚本）。
 
 退出码：0 全部通过；1 有失败；2 工具自身错误（找不到用例、清单损坏）。
 """
@@ -191,25 +193,74 @@ def documented_codes(doc: Path) -> set[str]:
     return codes
 
 
-def check_error_codes_doc() -> dict[str, Any]:
-    """#3 定案 L15：校验器会发的每个码都必须在 error-codes.md 里；表里也不能留着校验器不发的码。"""
-    doc = Path(skill_dir(), "references", "error-codes.md")
+EMITTER_VALUES = ("skill", "启动器", "两边")
+
+
+def documented_emitters(doc: Path) -> dict[str, str]:
+    """error-codes.md 各表里每个码的发出方（「发出方」一列：skill / 启动器 / 两边）。
+    缺这一列、列值不在三个里面、或同一个码登记两次而发出方不一致时抛 ValueError。"""
+    result: dict[str, str] = {}
+    col: int | None = None
+    for line in doc.read_text("utf-8").splitlines():
+        if not line.startswith("|"):
+            col = None  # 离开了一张表；下一张表要重新读表头
+            continue
+        cells = line.split("|")[1:-1]
+        if col is None:
+            head = [c.strip() for c in cells]
+            if "发出方" not in head:
+                raise ValueError("表头缺「发出方」列：" + " | ".join(head))
+            col = head.index("发出方")
+            continue
+        if all(set(c.strip()) == {"-"} for c in cells):
+            continue  # 表头下面的分隔行
+        if col >= len(cells):
+            raise ValueError("这一行的格子数比表头少，没有「发出方」格：" + line[:60])
+        who = cells[col].strip()
+        tokens = [t for t in re.split(r"[/、\s]+", cells[0].replace(chr(96), " ")) if CODE_RE.match(t)]
+        if not tokens:
+            continue
+        if who not in EMITTER_VALUES:
+            raise ValueError(f"{'、'.join(tokens)} 的发出方写的是「{who}」，只能是 skill / 启动器 / 两边")
+        for token in tokens:
+            if token in result and result[token] != who:
+                raise ValueError(f"{token} 登记了两次、发出方不一致（{result[token]} / {who}）")
+            result[token] = who
+    return result
+
+
+def check_error_codes_doc(doc: Path | None = None) -> dict[str, Any]:
+    """#3 定案 L15（阶段 1g 起登记表由 skill 校验器与启动器共用）：skill 校验器会发的每个码都必须在 error-codes.md 里，
+    且发出方写的是 skill / 两边；发出方写 skill / 两边 的码 skill 校验器必须会发；写「启动器」的码不比对。"""
+    doc = doc or Path(skill_dir(), "references", "error-codes.md")
     if not doc.is_file():
         return {"ok": True, "note": "references/error-codes.md 不存在，跳过"}
     codes, families = scan_emitted_codes()
     table = documented_codes(doc)
+    problems = []
+    try:
+        by_emitter = documented_emitters(doc)
+    except ValueError as exc:
+        by_emitter = {}
+        problems.append(f"发出方列有问题：{exc}")
+    launcher_only = {c for c, who in by_emitter.items() if who == "启动器"}
     undocumented = sorted(c for c in codes if c not in table)
     emitted = set(codes)
     for prefix in families:
         emitted |= {c for c in table if re.fullmatch(re.escape(prefix) + r"[A-Z0-9]+", c)}
-    dead = sorted(c for c in table if c not in emitted)
-    problems = []
+    dead = sorted(c for c in table if c not in emitted and c not in launcher_only)
+    misfiled = sorted(c for c in emitted if by_emitter.get(c) == "启动器")
     if undocumented:
         problems.append("校验器会发、表里没登记：" + "、".join(undocumented))
     if dead:
-        problems.append("表里有、校验器不发：" + "、".join(dead) + f"（动态前缀只认 {'、'.join(sorted(families)) or '无'}）")
+        problems.append("表里有、skill 校验器不发、发出方也没写「启动器」：" + "、".join(dead)
+                        + f"（动态前缀只认 {'、'.join(sorted(families)) or '无'}）")
+    if misfiled:
+        problems.append("skill 校验器会发、却登记成只由启动器发：" + "、".join(misfiled))
     return {"ok": not problems, "problems": problems, "emittedLiterals": len(codes), "families": sorted(families),
-            "documented": len(table)}
+            "documented": len(table),
+            "byEmitter": {who: sum(1 for w in by_emitter.values() if w == who) for who in EMITTER_VALUES},
+            "launcherOnly": sorted(launcher_only)}
 
 
 def main() -> int:
@@ -301,9 +352,12 @@ def main() -> int:
                   + (("   " + "; ".join(r["problems"])) if r["problems"] else ""))
         print(("PASS " if schema_sync["ok"] else "FAIL ") + "schema  打包副本 == 仓库 schemas/mod-json/v1.schema.json"
               + ("" if schema_sync["ok"] else "   " + str(schema_sync)))
-        print(("PASS " if codes_doc["ok"] else "FAIL ") + f"codes    校验器会发的码都登记在 references/error-codes.md"
-              + (f"（字面量 {codes_doc.get('emittedLiterals')} 个，表内 {codes_doc.get('documented')} 个）" if codes_doc["ok"]
-                 else "   " + "; ".join(codes_doc["problems"])))
+        by = codes_doc.get("byEmitter") or {}
+        tally = (f"（字面量 {codes_doc.get('emittedLiterals')} 个，表内 {codes_doc.get('documented')} 个："
+                 f"skill {by.get('skill')}、两边 {by.get('两边')}、启动器 {by.get('启动器')}）")
+        print(("PASS " if codes_doc["ok"] else "FAIL ")
+              + "codes    校验器会发的码都登记在 references/error-codes.md，发出方没写「启动器」的码它都得会发"
+              + (tally if codes_doc["ok"] else "   " + "; ".join(codes_doc["problems"])))
         print(f"pins     {len(pinned)} 条用例带「不发」断言（expect.notWarnings / expect.notNeedsInGame）")
         print(f"\n{summary['total']} cases（valid {summary['valid']} / invalid {summary['invalid']}），失败 {failures}")
     return 0 if failures == 0 else 1

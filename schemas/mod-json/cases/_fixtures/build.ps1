@@ -42,7 +42,7 @@ $targets = @{
     'valid/plugins-dir/plugins/hello/hello.dll',
     'valid/plugins-only/plugins/hello.dll',
     'valid/warn-plugin-dir-multiple-dll/plugins/hello/hello.dll',
-    'valid/warn-plugin-hard-dep-heuristic/plugins/hello/hello.dll',
+    'valid/warn-plugin-dll-dep-undeclared/plugins/hello/hello.dll',
     'valid/warn-plugin-undeclared-dll/plugins/hello.dll'
   )
   'other' = @(
@@ -50,7 +50,7 @@ $targets = @{
     'valid/warn-plugin-undeclared-dll/plugins/other.dll'
   )
   'depends-soft' = @(
-    'valid/warn-plugin-hard-dep-heuristic/plugins/depends-soft/depends-soft.dll'
+    'valid/warn-plugin-dll-dep-undeclared/plugins/depends-soft/depends-soft.dll'
   )
 }
 foreach ($name in $targets.Keys) {

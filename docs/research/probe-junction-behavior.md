@@ -1,6 +1,6 @@
 # Junction（目录联接）行为实测 — Windows 10.0.19045
 
-> **入库说明（2026-12-08）**：原路径 `D:\AppPath\sfm2-downloads\probes\junction\RESULT.md`，探针源码仍在该目录；正文原样保留。docs/research/launcher-tech-selection-brief.md 里的「junction RESULT.md」即本文。
+> **入库说明（2026-12-08）**：原路径 `D:\AppPath\sfm2-downloads\probes\junction\RESULT.md`，探针源码仍在该目录；正文除标【修订 2026-12-08】的行外原样保留。docs/research/launcher-tech-selection-brief.md 里的「junction RESULT.md」即本文。
 
 日期：2026-12-08。主工具会话完整性：**High（提权管理员）**（whoami /groups 证实）；补充实验用 `runas /trustlevel:0x20000`（Basic User 受限令牌）做了非提权复测（见 1c/7c）。
 
@@ -24,6 +24,7 @@
 
 - 跨本地 NTFS 卷可建联接（fsutil 证实 Mount Point 标签 + D 盘目标路径），mod 库与游戏目录**不必同卷**；但 UNC/映射盘不行，游戏装在网盘路径时会失败。
 - **非提权**即可建联接（1c 实测），且符号链接不行（7c）——「部署」选 junction 而非 symlink，无需开发者模式、无需提权。
+  - 【修订 2026-12-08】上一条只对目录条目成立。单文件条目按规范用文件符号链接（`more-actions` 除外，见 docs/specs/mod-json-v1.md §5 部署规则），需要管理员或 Windows 开发者模式（#6 决定）；启动器不具备时明确提示，不回退拷贝。另：7b / 7c 实测的是 `mklink /D`（目录符号链接），不带 `/D` 的文件符号链接未单独测，留给 #10。
 - 「一键还原」安全底线：`Directory.Delete(link)`（递归/非递归）、`rd /s /q`、`Remove-Item -Recurse` 实测都不动目标内容；还原前用 .NET `LinkTarget` 校验指向自己的 mod 目录再删，防误删真实游戏目录。
 - 带空格/中文路径无需特殊处理，cmd 批处理记得加引号。
 

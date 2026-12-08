@@ -1,6 +1,7 @@
 # 简报：启动器技术选型（票 #12）——候选基线 .NET 10 LTS
 
-> **入库说明（2026-12-08）**：本简报原写于仓外 `D:\AppPath\sfm2-downloads\briefs\brief-launcher-tech.md`，供票 #12（定：技术选型）决策使用；现拷入仓库作为决策证据。正文除两处标【修订 2026-12-08】的行外原样保留。
+> **入库说明（2026-12-08）**：本简报原写于仓外 `D:\AppPath\sfm2-downloads\briefs\brief-launcher-tech.md`，供票 #12（定：技术选型）决策使用；现拷入仓库作为决策证据。正文除三处标【修订 2026-12-08】的行外原样保留。
+> 【修订 2026-12-08】#12 已定目标框架 net6.0（见 docs/adr/0001-launcher-stack.md）；本文里出现的 .NET 10 字样是决策前的候选基线，正文未改。
 >
 > 文中简称对照：「junction RESULT.md」= docs/research/probe-junction-behavior.md；「srm RESULT.md」= docs/research/probe-srm-plugin-metadata.md；「options.md」= docs/research/launcher-tech-options.md；「prior-art」= docs/research/mod-manager-prior-art.md；「REQ」= docs/specs/launcher-requirements-v1.md；「MOD」= docs/specs/mod-json-v1.md。
 
@@ -10,7 +11,7 @@
 
 来源：docs/specs/launcher-requirements-v1.md（下称 REQ）、docs/specs/mod-json-v1.md（下称 MOD）。
 
-1. 建目录联接 + 文件符号链接、识别链接指向、落点占用检测（REQ:29 M4；MOD:80-88）。**已实测（junction RESULT.md）**：非提权（runas /trustlevel:0x20000 降权进程）即可 `mklink /J` 建联接；文件符号链接在非提权且开发者模式未开启时失败（报错原文「你没有足够的权限执行此操作。」）；跨本地卷（C:↔D:）可建联接（fsutil 证实重分析标签 0xa0000003 Mount Point，旧预期「跨卷不支持」被实测推翻），但目标不能是 UNC/网络路径（报「Local volumes are required…」，未查到官方主文档出处）；删除联接五种方式（Directory.Delete 非递归/递归、rmdir、rd /s /q、PowerShell 5.1 Remove-Item -Recurse）都不伤目标内容；带空格/中文路径无碍。识别：.NET 6 的 LinkTarget/ResolveLinkTarget 对联接返回目标全路径，Attributes 含 ReparsePoint 可判别（junction RESULT.md §3；官方文档 https://learn.microsoft.com/en-us/dotnet/api/system.io.filesysteminfo.resolvelinktarget?view=net-10.0 ）。
+1. 建目录联接 + 文件符号链接、识别链接指向、落点占用检测（REQ:29 M4；MOD:80-88）。**已实测（junction RESULT.md）**：非提权（runas /trustlevel:0x20000 降权进程）即可 `mklink /J` 建联接；文件符号链接在非提权且开发者模式未开启时失败（报错原文「你没有足够的权限执行此操作。」）；跨本地卷（C:↔D:）可建联接（fsutil 证实重分析标签 0xa0000003 Mount Point，旧预期「跨卷不支持」被实测推翻），但目标不能是 UNC/网络路径（报「Local volumes are required…」，未查到官方主文档出处）；删除联接五种方式（Directory.Delete 非递归/递归、rmdir、rd /s /q、PowerShell 5.1 Remove-Item -Recurse）都不伤目标内容；带空格/中文路径无碍。识别：.NET 6 的 LinkTarget/ResolveLinkTarget 对联接返回目标全路径，Attributes 含 ReparsePoint 可判别（junction RESULT.md 表格第 3 行【修订 2026-12-08：原文写「§3」，系引用笔误】；官方文档 https://learn.microsoft.com/en-us/dotnet/api/system.io.filesysteminfo.resolvelinktarget?view=net-10.0 ）。
 2. 只写 BepInEx/plugins、CustomMissions、CustomMissions2 三个根，绝不覆盖他人文件（REQ:29 M4；MOD:84）。
 3. 只读解析插件 DLL 的 BepInPlugin/BepInDependency 特性并与 mod.json 比对（REQ:37 M12；REQ:79；BepInEx 运行时用 Mono.Cecil 读，见 bepinex6-plugin-loading-facts.md §2-3）。
 4. 读 UnityFS 文件头：魔数、版本 8、revision 2022.3.62f2、size=文件大小（MOD:74）。

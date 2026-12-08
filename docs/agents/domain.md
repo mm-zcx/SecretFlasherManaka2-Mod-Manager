@@ -15,7 +15,7 @@ This repo uses the **multi-context** layout: a root `GLOSSARY-MAP.md` points at 
     └── docs/adr/                      ← context-specific decisions
 ```
 
-None of these files exist yet. They are created lazily by `/domain-modeling` when the first real term or decision is written — do not create them upfront.
+Of these, `GLOSSARY-MAP.md`, the root `GLOSSARY.md` and `docs/adr/0001-launcher-stack.md` already exist. Sub-project-level `GLOSSARY.md` and `docs/adr/` files are still created lazily by `/domain-modeling` when the first real term or decision is written — do not create them upfront.
 
 ## Before exploring, read these
 

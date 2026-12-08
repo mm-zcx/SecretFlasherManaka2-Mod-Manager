@@ -1,6 +1,7 @@
 # SrmMetaProbe：不加载 DLL、只用 System.Reflection.Metadata 读 BepInEx 插件元数据
 
 > **入库说明（2026-12-08）**：原路径 `D:\AppPath\sfm2-downloads\probes\srm\RESULT.md`，探针源码（SrmMetaProbe）仍在该目录；正文原样保留。docs/research/launcher-tech-selection-brief.md 里的「srm RESULT.md」即本文。
+> 【修订 2026-12-08】#12 已定目标框架 net6.0（见 docs/adr/0001-launcher-stack.md）；本文里出现的 .NET 10 字样是决策前的候选基线，正文未改。
 
 日期：2026-12-08　环境：Win10 19045，.NET SDK 6.0.428，net6.0 控制台，**零第三方依赖**（未加任何 PackageReference，restore/build 离线成功）。全程未调用 Assembly.Load / ReflectionOnlyLoad；仅用 PEReader + MetadataReader 按字节解析 PE 元数据表。源码：D:\AppPath\sfm2-downloads\probes\srm\SrmMetaProbe\Program.cs（完整运行输出 probe_out.txt 同目录）。
 

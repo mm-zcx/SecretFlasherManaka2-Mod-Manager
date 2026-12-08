@@ -16,7 +16,7 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 - `cases.json`：用例清单（唯一事实来源）。每条：`id`、`kind`（valid / invalid）、`dir`、`purpose`、`covers`、`expect`。
 - `valid/<id>/`：合法用例，期望 `ok=true`；`expect.warnings` / `expect.needsInGame` 列出**必须出现**的警告码 / 需进游戏验证的码（允许另有其它项）。
 - `invalid/<id>/`：非法用例，期望 `ok=false` 且 `errors` **恰好**为列出的错误码（不多不少）。
-- 每个用例目录就是一个完整的包目录（`mod.json` + 内容文件）。插件用例里的 DLL 是**伪造字节**（MZ 头 + 明文 GUID/版本字符串），只为校验器的字节扫描服务，不能加载。
+- 每个用例目录就是一个完整的包目录（`mod.json` + 内容文件）。插件用例里的 DLL 是真实编译的最小插件（见下方「DLL 夹具」）。
 
 ## 规则
 
@@ -130,3 +130,10 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 | `valid/needs-numeric-bool` | valid | ok=true | 阶段 2：数值状态当布尔用进 needsInGame | 阶段 2：数值状态 Detection 直接当布尔用 → needsInGame（推荐写 Detection<阈值） → W_DEP_HOST_NOT_DECLARED；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST、N_MISSION1_NUMERIC_BOOL |
 | `valid/needs-numeric-bool-negated` | valid | ok=true | 阶段 2：取反的数值状态进 needsInGame | 阶段 2：数值状态取反 !Detection → needsInGame（布尔形式是否生效未实测） → W_DEP_HOST_NOT_DECLARED；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST、N_MISSION1_NUMERIC_BOOL |
 | `valid/ok-numeric-compare` | valid | ok=true | 阶段 2：数值状态的比较写法是干净的正例 | 阶段 2：数值状态用比较写法 Detection<0.5，不出 numeric-bool 提示 → W_DEP_HOST_NOT_DECLARED；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
+
+## DLL 夹具
+
+带插件的用例里的 `hello.dll` / `other.dll` 是真实编译的最小 BepInEx 6 IL2CPP 插件（2026-12-08 起替换了原先的伪造字节），
+由 examples/plugin-hello/src/ 的 MIT 源码改常量编译：A = `com.example.hello` / "SFM2 Hello" / 1.0.0（AssemblyName `hello`），
+B = `com.example.other` / "Other" / 1.0.0（AssemblyName `other`）。重建方法与 SHA-256 见 [`_fixtures/README.md`](_fixtures/README.md)；
+构建产物（bin/obj）不入库——build.ps1 在仓库外的临时目录构建，只把最终 DLL 字节写进用例目录。

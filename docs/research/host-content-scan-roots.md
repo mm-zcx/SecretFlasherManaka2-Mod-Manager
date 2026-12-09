@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | SfmPoC v1.0.2 | `Maps/*/map.json` | `BepInEx/plugins`（`Paths.PluginPath` + `Maps`，推断） | 落点固定在 plugins 根，**不随 DLL 位移**；DLL 与 Maps 同目录只是分发巧合 | 中高 |
 | SFM_CustomStage 1.0.1 | `stages/*/stage.json`（+ `assets/`） | `BepInEx/plugins`（`Paths.PluginPath` + 包目录，推断；文档落点 `plugins/SFM_CustomStage/stages`） | 同上，固定 plugins 根 | 中高 |
-| SFM.MoreActions 1.7.1 | 任意 `BepInEx/plugins/<插件>/Actions/*.action.json` | **自身程序集目录的父级**（`get_Location`+`GetDirectoryName`，推断） | 随 DLL 所在的 plugins 子目录变；移出 plugins 则扫描根跟着变 | 中 |
+| SFM.MoreActions 1.7.1 | 任意 `BepInEx/plugins/<插件>/Actions/*.action.json` | **自身插件目录 + `Actions` 子目录**（反编译已核实，推翻本表原「父级」推断；见 [moreactions-discovery-logic.md](moreactions-discovery-logic.md)） | 只扫 `plugins/SFMMoreActions/Actions/`（cfg `[Actions] Directory` 可改默认 `"Actions"`）；不扫其他插件目录 | 高 |
 | SFM.Bicycle 1.1.0 | 无自有扫描根（`Actions/` 由 MoreActions 扫） | — | 不适用；靠宿主插件发现 | 推断 |
 | SFMCosplayLoaderMod | `plugins/ModCosplays`、`plugins/ModMaterials` | `Paths.PluginPath`（推断，强） | 固定 plugins 根；目录名不可改 | 中高 |
 | Texture_Replacer（kumarin） | `plugins/ModImages`、`plugins/ModImagesDump` | `Paths.PluginPath`（推断） | 固定 plugins 根 | 中 |
@@ -40,7 +40,7 @@
 ### 2.3 SFM.MoreActions 1.7.1（动作，宿主）
 
 - 证据（#US 原样）：`*.action.json`、`.action.json`、`ACTION_BUNDLES_DISCOVERED bundles=`、`ACTION_PACK_REJECTED file=`、`Action folder escapes the Actions directory`、`File escapes its pack directory`、`Pack files must use relative paths`；成员名：`get_Location`、`GetDirectoryName`、`get_Assembly`、`EnumerateFiles`、`get_ConfigPath`；**没有** `get_PluginPath`。
-- 推理：唯一一个走「自身程序集位置」的宿主——典型 `Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)`。配合实测行为（`SFMMoreActions/` 目录里没有 `Actions/`，而 `SFMBicycle/Actions/` 被扫到），根应为其目录的父级（即 `BepInEx/plugins`），再逐插件子目录找 `Actions`。两处「escapes」防护说明它在包目录内做相对路径校验。
+- 推理：唯一一个走「自身程序集位置」的宿主——典型 `Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)`。配合实测行为（`SFMMoreActions/` 目录里没有 `Actions/`，而 `SFMBicycle/Actions/` 被扫到），根应为其目录的父级（即 `BepInEx/plugins`），再逐插件子目录找 `Actions`。两处「escapes」防护说明它在包目录内做相对路径校验。**更正（2026-12-09 反编译核实，推翻本段）**：扫描根是自身插件目录拼 cfg `[Actions] Directory`（默认 `"Actions"`），即 `plugins/SFMMoreActions/Actions/`，不扫其他插件目录；`SFMBicycle/Actions/` 实际由 `SFM.Bicycle.dll` 自读自用，不被 MoreActions 扫描——证据见 [moreactions-discovery-logic.md](moreactions-discovery-logic.md)。
 - 对链接部署的含义：**这个宿主的内容落点会跟随 DLL**：DLL 住在 `plugins/X/`，扫描根就是 `plugins/`（推断）；把 DLL 连同其目录搬到 plugins 以外，扫描根变成新父级，`Actions/` 全部失效。嫁接内容时不能只挪内容、把 DLL 留原位（或反之）。
 - 未能确认：是只扫 plugins 一级子目录还是递归；父级是「自己目录的上一级」还是 cfg 可覆盖（`get_ConfigPath` 存在，配置项未读）。
 

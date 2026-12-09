@@ -139,6 +139,15 @@ public sealed class LauncherService
         return o;
     }
 
+    /// <summary>定案 L26：独立动作包 = 声明了 more-actions 内容、且包内 plugins[] 为空的包（其 more-actions 内容不由启动器部署）。</summary>
+    internal static bool IsStandaloneActionPack(ModState s) => s.Plugins.Count == 0 && s.Content.Any(c => c.Format == "more-actions");
+
+    private static void ManualInstallWarning(ModState s, Outcome o)
+    {
+        foreach (var c in s.Content.Where(c => c.Format == "more-actions"))
+            o.Lines.Add("[警告] W_CONTENT_MANUAL_INSTALL mod=" + s.Id + " 该内容需手动安装：放到 MoreActions 插件目录下的 Actions/" + c.Name + "/（启动器 v1 不自动部署独立动作包）");
+    }
+
     private static string Tag(Finding x) => x.Severity == Severity.Error ? "[错误] " : x.Severity == Severity.Warning ? "[警告] " : "[信息] ";
 
     private static void CopyDir(string src, string dst)
@@ -244,6 +253,8 @@ public sealed class LauncherService
             var links = ledger.Entries.Where(e => e.ModId == s.Id && e.Type != "directory").Select(e => PathUtil.Rel(Home.GameRoot ?? "", e.Path) + ":" + e.Type);
             o.Lines.Add("[信息] MOD id=" + s.Id + " version=" + s.Version + " status=" + s.Status + " name=" + (s.Name ?? "") + " deployed=" + (links.Any() ? "yes" : "no") + " primaryTag=" + s.PrimaryTag);
             foreach (var l in links) o.Lines.Add("[信息]   link " + l);
+            if (s.IsEnabled && IsStandaloneActionPack(s) && !links.Any())
+                o.Lines.Add("[警告] W_CONTENT_MANUAL_INSTALL mod=" + s.Id + " 已启用但未部署：该内容需手动安装，放到 MoreActions 插件目录下的 Actions/" + (s.Content.FirstOrDefault(c => c.Format == "more-actions")?.Name ?? s.Id) + "/（启动器 v1 不自动部署独立动作包）");
             foreach (var r in s.BlockedReasons) o.Lines.Add("[无法生效]   mod=" + s.Id + " " + r);
             if (s.EnableHints.Count > 0) o.Lines.Add("[信息]   hint: sfm2-launcher enable " + s.Id + " --with-deps （将启用 " + string.Join("、", s.EnableHints) + "）");
         }
@@ -417,6 +428,7 @@ public sealed class LauncherService
                     }
                     s.Status = "enabled";
                     o.Lines.Add("[OK] ENABLED mod=" + s.Id + " version=" + s.Version);
+                    if (IsStandaloneActionPack(s)) ManualInstallWarning(s, o);
                 }
                 else if (deploy)
                 {

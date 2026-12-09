@@ -239,6 +239,10 @@ public static class PackageInspector
             if (!bc.VersionOk) f.Add(Warn("W_BUNDLE_HEADER_MISMATCH", Rel(file), bc.VersionProblem + "；游戏是 2022.3.62f2、格式版本 8"));
         }
 
+        // 定案 L25/L26：「独立动作包」= 声明了 more-actions 内容、且包内 plugins[] 为空的包。
+        // 独立包里的 action.json 必须带 bundle 或 clipAsset（键名不分大小写），否则宿主静默跳过（E_MORE_ACTIONS_INERT）；
+        // 独立包的 more-actions 内容不由启动器部署，导入与启用都给 W_CONTENT_MANUAL_INSTALL。
+        var standalone = m.Plugins.Count == 0 && m.Content.Any(c => c.Format == "more-actions");
         for (int i = 0; i < m.Content.Count; i++)
         {
             var c = m.Content[i];
@@ -264,8 +268,18 @@ public static class PackageInspector
                     {
                         var aj = Path.Combine(full, "action.json");
                         if (!File.Exists(aj)) f.Add(Err("E_CONTENT_FILE_MISSING", loc, "more-actions 目录缺 action.json：" + c.Path));
-                        else if (contentJson(aj, "E_CONTENT_JSON", Rel(aj), out _) && !string.Equals(Path.GetFileName(full), c.Name, StringComparison.Ordinal))
-                            f.Add(Err("E_CONTENT_NAME_MISMATCH", loc + "/name", "more-actions 的 name 必须等于目录名：name='" + c.Name + "'，目录 '" + Path.GetFileName(full) + "'"));
+                        else if (contentJson(aj, "E_CONTENT_JSON", Rel(aj), out var ajDoc))
+                        {
+                            if (!string.Equals(Path.GetFileName(full), c.Name, StringComparison.Ordinal))
+                                f.Add(Err("E_CONTENT_NAME_MISMATCH", loc + "/name", "more-actions 的 name 必须等于目录名：name='" + c.Name + "'，目录 '" + Path.GetFileName(full) + "'"));
+                            // 定案 L25：独立动作包（声明了 more-actions 内容且 plugins[] 为空）里的 action.json
+                            // 若顶层既没有 bundle 也没有 clipAsset（键名不分大小写），MoreActions 宿主会静默跳过、装了也不生效 → 拒绝导入。
+                            // 自带插件 DLL 的包（Bicycle 型）不查 action.json 内部（宿主插件自读，属调参覆盖）。
+                            if (standalone && ajDoc!.RootElement.ValueKind == JsonValueKind.Object && !HasDiscoverableKey(ajDoc.RootElement))
+                                f.Add(Err("E_MORE_ACTIONS_INERT", Rel(aj), "action.json 里既没有 bundle 也没有 clipAsset 键：MoreActions 宿主会静默跳过，装了也不会生效"));
+                        }
+                        if (standalone)
+                            f.Add(Warn("W_CONTENT_MANUAL_INSTALL", loc, "该内容需手动安装：放到 MoreActions 插件目录下的 Actions/" + c.Name + "/（启动器 v1 不自动部署独立动作包）"));
                     }
                     break;
                 case "sfmpoc-map":
@@ -386,6 +400,15 @@ public static class PackageInspector
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var x in f.ToList()) if (!seen.Add(x.ToString())) f.Remove(x);
         return r;
+    }
+
+    /// <summary>定案 L25/F3：action.json 顶层带 bundle 或 clipAsset 键（键名不分大小写）才会被 MoreActions 宿主注册。</summary>
+    private static bool HasDiscoverableKey(JsonElement root)
+    {
+        foreach (var prop in root.EnumerateObject())
+            if (prop.Name.Equals("bundle", StringComparison.OrdinalIgnoreCase) || prop.Name.Equals("clipAsset", StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
     }
 
     private static string JoinExts(string format)

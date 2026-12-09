@@ -2,7 +2,7 @@
 
 - **版本**：v1.0（汇编稿，票 #3）。
 - **状态**：已定稿（票 [#20](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/20)，2026-12-08，用户逐条确认）；#3 汇编时按负责人定案建议 A1–A8 补齐条款，A9 等 [#10](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/10) 进游戏验证。
-- **最后核对**：2026-12-08（交叉校对记录见 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)）。
+- **最后核对**：2026-12-09（2026-12-09 回写 B1 用户定案；交叉校对记录见 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)）。
 - **依据的决策票号**：#20（本规范）、#11（分类法）、#16（依赖与冲突）、#14 / #21 / #22（地图格式、扫描根、改现有关卡不做）、#18 / #8（skill 一侧怎么用本规范）、#6（导入向导进 v1；成环与「以 DLL 为准」两条补充决定）、#5（插件链接加载实测）、#3（A1–A9、校验分工 B7、共享 Schema B8）。
 - **适用**：游戏 1.1.3 + BepInEx 6（IL2CPP，be.793 实测）。
 - **依据**：`docs/research/` 下的调研笔记；插件的链接加载已在本机进游戏验证（票 [#5](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/5)）。
@@ -105,7 +105,7 @@
 - **停用 / 卸载 = 删除链接**。链接指向的内容永不删除、永不改写；config、存档、进度一概不动。对 `saveRisk: true` 的 mod 停用或卸载前弹确认。
 - **所有权**：启动器记录自己创建的每一条链接。落点位置已有「不是自己创建的链接」的东西（原版文件、手放的旧插件、别的工具建的链接）→ 拒绝部署并报告，绝不覆盖。
 - **允许写入的根只有三个**：`BepInEx/plugins/`、`CustomMissions/`、`CustomMissions2/`；对照表以外的路径一律拒绝。
-- **特权**：目录联接不需要管理员权限；文件符号链接需要管理员或 Windows「开发者模式」。启动器首次部署时检测，不具备时明确提示，不退回到拷贝。用户运行时的特权从哪来（开开发者模式 / 以管理员运行 / 改用硬链接）待用户拍板，见 docs/specs/launcher-requirements-v1.md §4.1。
+- **特权**：目录联接不需要管理员权限；文件符号链接需要管理员或 Windows「开发者模式」。启动器首次部署时检测，不具备时明确提示，不退回到拷贝。特权来源已定（#3 定案 B1，用户 2026-12-09）：用户打开一次 Windows 开发者模式，启动器普通权限运行；硬链接方案被否。见 docs/specs/launcher-requirements-v1.md §4.1。
 - 落点＝根类别＋固定子路径；固定子路径的末级目录名是宿主硬编码常量，启动器不可改名，只能在常量路径下为每个 mod 建下一级联接。
 - 共享平铺目录（ModImages：texture-replacer 包根下的平铺 PNG）的联接方式未定，见 §10。
 - **已实测**：BepInEx 6 递归扫描 `BepInEx/plugins`，穿过目录联接正常加载插件（票 #5）。内容落点的链接读取由启动器原型（#10）实测。
@@ -180,6 +180,7 @@
 - 落点与结构核实记录：docs/research/map-loader-packages.md 末尾「补充（2026-12-08 落点核实）」（`sfmpoc-map` 落点、`more-actions` 结构、`customstage` 的 id ≥ 16、`anim-replacer` 落点）。
 - `anim-replacer` 的宿主 GUID 仍没有一手来源；识别方式已定（#16）：规则表按 DLL 文件名匹配。
 - 扫描根（#21，docs/research/host-content-scan-roots.md）：三类——plugins 根 / 游戏根 / 宿主插件自身目录的父级（只有 MoreActions）；SfmPoC 的扫描根是 plugins 根，不随 DLL 位移（更正了此前「相对自身 DLL」的说法）。
+- 单文件内容条目的特权来源 → 已定（#3 B1，用户 2026-12-09）：用户打开一次 Windows 开发者模式，启动器普通权限运行；「文件符号链接 + 不具备时提示、不回退拷贝」不变（docs/specs/launcher-requirements-v1.md §4.1）。
 
 尚未定案：
 
@@ -190,7 +191,6 @@
 | 共享平铺目录（ModImages）与共享目录（ModCosplays、ModMaterials）的联接方式 | #10 实测 Texture Replacer / Cosplay Loader 是否扫子目录 | §4 三行的「联接粒度」；启动器需求 S2：通过 → 目录联接 `ModImages/<包id>/`，不通过 → 逐文件符号链接 |
 | MoreActions 是否递归扫描、运行时实际根路径、Texture Replacer `Select/` 层级 | #10 进游戏日志 | §4 对应行 |
 | 内容包之间用 `conflicts` 声明冲突（现只认插件 GUID） | v1 不扩展（#3 定案 A8）；要不要按「内容格式 + name」声明，留给建设地图按实际样本评估 | §7、§4「冲突键」列；现由 #16 规则 5、6 与内置规则表兜底 |
-| 单文件内容条目的特权来源（文件符号链接需要管理员或开发者模式） | 用户拍板（#3 B1；见 docs/specs/launcher-requirements-v1.md §4.1） | §5「特权」一条；「不回退拷贝」不变 |
 | 跨包任务 id 重复（v2 工程） | 建设地图：v2 工程的身份与跨包规则没有实测样本。v1 不受影响——任务 v1 文件的身份就是落点文件名，已由落点重复规则覆盖（落点冲突 → 错误，docs/specs/launcher-requirements-v1.md §4.4、§7；原型输出关键字 `LANDING_DUP`，docs/adr/0001-launcher-stack.md §8 第 3 条） | §4 `custom-missions-v2` 行、§7 |
 
 - 示例 `examples/mission-pack/` 是结构示例，坐标是占位值；进游戏验证在 skill 原型（#19）做。

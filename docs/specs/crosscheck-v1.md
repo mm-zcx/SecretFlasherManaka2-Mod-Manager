@@ -2,7 +2,7 @@
 
 - **版本**：v1.0（票 #3 的收口稿）。
 - **状态**：有效。「待回填」的条目在对应事项定案后，由定案人回填到「处理」列并更新「最后核对」。
-- **最后核对**：2026-12-08（当晚按负责人定案 L1–L22 回写，见 §3.1；启动器参考实现第四至六轮比对结果见 B-07、B-08、§5）。
+- **最后核对**：2026-12-09（2026-12-08 晚按负责人定案 L1–L22 回写，见 §3.1；2026-12-09 回写 B1 用户定案；启动器参考实现第四至六轮比对结果见 B-07、B-08、§5）。
 - **依据的决策票号**：#1（规格地图：D1–D17、Decisions so far、Not yet specified、Out of scope）、#3（本票：输入清单、负责人定案建议、B8 定案、提前开工说明）、#20 #11 #16 #14 #21 #22 #18 #8 #6 #12（决策票）、#10 #19（原型票，只取已核实的事实）。
 - **校对对象**：docs/specs/mod-json-v1.md、docs/specs/launcher-requirements-v1.md、docs/specs/skill-toolchain-v1.md、docs/adr/0001-launcher-stack.md；用词以 GLOSSARY.md 为准（GLOSSARY-MAP.md 是索引）。
 - **行号**：都是 2026-12-08 本次汇编**之后**的行号（`文件:行`）；文件再改动后行号会漂，按「问题」列的关键词 grep 即可。
@@ -33,7 +33,7 @@
 
 | 编号 | 类别 | 问题 | 涉及文件:行 | 处理 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| B-01 | 占位 | 文件符号链接的特权来源没定；降权且未开开发者模式时单文件内容条目（任务包）装不上 | docs/specs/launcher-requirements-v1.md:77–85；docs/adr/0001-launcher-stack.md:121；docs/specs/mod-json-v1.md:108 | 待回填：三选项（保持符号链接并提示 / 改硬链接 / 混合）的做法、后果、会影响哪些条目写成表；拍板前按甲（现行规范）实现。参考实现现状 = 甲（文件符号链接 + 明确提示，不回退拷贝）；仍等用户拍板 | #3 定案 B1、L12；#12；#10 原型问题 6 |
+| B-01 | 占位 | 文件符号链接的特权来源没定；降权且未开开发者模式时单文件内容条目（任务包）装不上 | docs/specs/launcher-requirements-v1.md:77–85；docs/adr/0001-launcher-stack.md §8 第 2 条；docs/specs/mod-json-v1.md:108 | **已定案（用户 2026-12-09，#3 B1 = 甲）**：单文件条目保持文件符号链接（`mklink` 不带 `/D`），特权来源 = 用户打开一次 Windows 开发者模式（本机已核实注册表 `AllowDevelopmentWithoutDevLicense = 1`），启动器普通权限运行；检测不到特权时明确提示、不回退拷贝。乙（硬链接）、丙（混合）被否，理由留在 launcher §4.1 的表里 | #3 定案 B1、L12；#12；#10 原型问题 6 |
 | B-02 | 边界 | 非受管内容之间的已知冲突（真实副本里 Custom Missions 1.x 与 v2 同时手装）每次操作都重复出警告 | docs/specs/launcher-requirements-v1.md:34、:114 | 已处理：降到提示级，只在「未接管」分组与环境体检里列；非受管 × 受管的冲突仍是警告（#16 规则 11） | #3 定案 B2；#10 原型问题 5 |
 | B-03 | 边界 | S1「清理旧项目残留」的识别范围：#6 写三类（指向旧项目目录的联接、旧框架的 DLL、旧项目配置文件），#3 定案 B3 写三类（旧联接 4 个、旧格式 mod.json、旧项目的 mod 库目录），两份清单不完全重合 | docs/specs/launcher-requirements-v1.md:50、:132–144；GLOSSARY.md:83 | 已处理：合并成五类封闭清单。**已处理（2026-12-08 定案 L3）**：范围确认，加三条限制（mod 库目录只报告不删；旧格式 mod.json 只是识别依据；配置文件只随所属插件一起删）+ 删 ManakaFramework 前列出依赖它的插件 | #6 S1；#3 定案 B3；docs/research/manaka-mod-station-inventory.md:65–68 |
 | B-04 | 边界 | M5 没说清被阻断的 mod 留不留在启用集合、依赖满足后要不要再点一次 | docs/specs/launcher-requirements-v1.md:111、:162；GLOSSARY.md:232 | 已处理：启用 = 意图、部署 = 结果；「无法生效」的 mod 留在启用集合，依赖满足后的下一次检查自动部署并提示；AC4 补「自动完成部署」；GLOSSARY 新增词条 | #3 定案 B4；#10 原型疑问 7 |
@@ -100,7 +100,6 @@
 
 | 项 | 等谁 | 等什么证据 / 选项 | 落在哪 |
 | --- | --- | --- | --- |
-| ★ 单文件内容条目的特权来源（B1） | 用户 | 甲：保持文件符号链接 + 提示（不改系统设置的用户装不了任务包）；乙：改硬链接（免特权，不能跨卷，改写副本即改写库）；丙：混合（测试面翻倍） | docs/specs/launcher-requirements-v1.md §4.1；docs/adr/0001-launcher-stack.md §8；docs/specs/mod-json-v1.md §5 |
 | ★ WPF 界面层自动化测试做到什么程度 | 建设地图 | FlaUI 未验证；原型没有界面层 | docs/adr/0001-launcher-stack.md §8 |
 | MoreActions 的扫描根与联接粒度（A9） | #10 进游戏 | `ACTION_BUNDLES_DISCOVERED` / `ACTION_BUNDLES_READY` 发现行（两份笔记关键字不同，以实际日志为准） | docs/specs/mod-json-v1.md §5、§10；docs/specs/launcher-requirements-v1.md §7 |
 | 内容落点用链接读取是否被各加载器接受；游戏能否透过文件符号链接读任务文件 | #10 进游戏 | SfmPoC、SFM_CustomStage、Cosplay Loader、Custom Missions v1 各装一个包；通过前内容包只导入 + 校验（S3） | docs/specs/mod-json-v1.md §10；docs/specs/launcher-requirements-v1.md S3、§7 |
@@ -131,7 +130,7 @@
 | 用例集断言（L9） | v1 保持「必须包含」；「恰好相等」交建设地图；#19 阶段 1f 加 `expect.notWarnings` / `expect.notNeedsInGame`「不发」断言（17 条），口径仍是 must-include + not，不是精确相等 | skill-toolchain-v1 §5、§11 |
 | venv 措辞（L10） | 「不自动安装」= 不装进全局或系统环境 | skill-toolchain-v1 §4、§11 |
 | X-04（L11） | 已交负责人补注地图正文 | 本清单 X-04 |
-| B1 特权来源（L12） | 仍等用户；拍板前按甲实现（参考实现现状 = 甲：文件符号链接 + 明确提示，不回退拷贝） | 保持 ★ 待回填；launcher §4.1 |
+| B1 特权来源（L12；用户 2026-12-09 定） | 甲：文件符号链接 + 明确提示、不回退拷贝；特权来源 = 用户打开一次 Windows 开发者模式（本机 `AllowDevelopmentWithoutDevLicense = 1`），启动器普通权限运行；乙、丙被否 | launcher §4.1 表、§7 已定；ADR §8 第 2 条；mod-json §5、§10；本清单 B-01 |
 | bundle 头分两档（L13） | 签名不是 `UnityFS` 或 size ≠ 文件大小 = 错误；格式版本 ≠ 8 或修订号不在已知列表 = 警告 `W_BUNDLE_HEADER_MISMATCH` | mod-json-v1 §4 说明、§6 错误第 8 条 / 警告第 5 条；launcher §4.2 分工段；本清单 A-05 |
 | `plugins/` 白名单加 `.pdb`（L14） | .NET 调试符号，不可执行；证据 examples/plugin-hello 的 Release 产物 | mod-json-v1 §4 白名单表；本清单 A-05 |
 | 错误码文档规则（L15） | 校验器会发的每个码必须列在 error-codes.md；漏列的 3 个由 skill 侧补（已补齐，提交 e32c0e3） | skill-toolchain-v1 §5；launcher M16 |
@@ -223,6 +222,7 @@
 | 纯配置型动作包的样本 | 只有自行车插件自带的 `Bicycle/action.json`（`{"stats":{"staminaPerSecond":0.05}}`）与 `BicycleSeatUse/action.json`（`{"nativeKind":"SitDildo"}`），都是该插件自己动作的调参覆盖 → 没有可测样本 | skill §2、§11 |
 | Bicycle → MoreActions 的依赖类型 | **软依赖**，不是硬依赖（#3 负责人核实，2026-12-08）：SFM.Bicycle.dll 的 BepInDependency 特性 blob = `01 00 | 15 "local.sfm.moreactions" | 02 00 00 00`，flags = 2 = SoftDependency（BepInEx.Core 6.0.0.0：HardDependency = 1、SoftDependency = 2）；旧探针笔记 probe-srm-plugin-metadata.md:16、:37 的「Flags=0(Hard)」是解码错误 | docs/research/probe-srm-plugin-metadata.md 表格下方的修订行；本清单 N-05；docs/specs/mod-json-v1.md §7 |
 | 副本终态（#10 原型收口） | 7 个 mod 已启用；check 无错误（1 条非受管的加载器互斥警告） | launcher-requirements-v1 §7；#10 |
+| 开发者模式（#3 B1） | 本机注册表 `AllowDevelopmentWithoutDevLicense = 1`（#3 负责人核实，2026-12-09）；用户答复「1 A / 2 你自己启动」→ B1 = 甲 | launcher §4.1；ADR §8 第 2 条；本清单 B-01 |
 
 ## 6 没有动的东西
 

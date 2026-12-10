@@ -1,11 +1,11 @@
 # 启动器 v1 需求规格（票 #6）
 
-- **版本**：v1.0（汇编稿，票 #3）。
-- **状态**：已定稿（票 [#6](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/6)，2026-12-08，用户逐条确认）；需求以该票结论评论为事实来源。#3 汇编时并入 #6 的两条补充决定、#16 的规则表、#10 原型的发现与负责人的定案建议 B2–B11、D；B1（特权来源）由用户于 2026-12-09 定案为甲（见 §4.1），「本机游戏版本怎么取」已定为设置里手填（见 §4.8）。
-- **最后核对**：2026-12-09（2026-12-09 回写 B1 用户定案；交叉校对记录见 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)）。
-- **依据的决策票号**：#6（本规格，含补充决定）、#16（依赖与冲突规则表）、#20（链接部署、不拷贝）、#14 / #22（地图闸门、改现有关卡不做）、#3（定案 B1–B11、D）、#10（原型发现：存档落点、本机版本、旧项目残留）、#12（技术选型，决策记录 docs/adr/0001-launcher-stack.md）。
+- **版本**：v1.0（汇编收口稿，票 #3）。
+- **状态**：已定稿（票 [#6](https://github.com/mm-zcx/SecretFlasherManaka2-Mod-Manager/issues/6)，2026-12-08，用户逐条确认）；需求以该票结论评论为事实来源。#3 汇编时并入 #6 的两条补充决定、#16 的规则表、#10 原型的发现与定案建议 B2–B11、D；B1（特权来源）由用户于 2026-12-09 定案为甲（见 §4.1）；2026-12-10 回写 L23–L26 与 #10 第 7 轮结案事实（#10 已结案关闭）。
+- **最后核对**：2026-12-10（2026-12-09 回写 B1 用户定案；2026-12-10 回写 L23–L26 与 #10 结案；交叉校对记录见 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)）。
+- **依据的决策票号**：#6（本规格，含补充决定）、#16（依赖与冲突规则表）、#20（链接部署、不拷贝）、#14 / #22（地图闸门、改现有关卡不做）、#3（定案 B1–B11、D、L23–L26）、#10（原型与第 7 轮收口，已结案关闭）、#12（技术选型，决策记录 docs/adr/0001-launcher-stack.md）。
 - **上游**：[docs/specs/mod-json-v1.md](mod-json-v1.md)（mod 包规范，#20）。
-- **下游**：启动器原型（#10，参考实现 `prototypes/launcher/`）、建设地图（实现）。
+- **下游**：启动器原型（#10 已结案关闭，参考实现 `prototypes/launcher/`）、建设地图（实现）。
 - **读者**：独立开发者本人（不熟悉游戏插件开发）。全文不写实现技术（框架、语言归 #12）；库的选型只在指向 ADR 时出现。
 
 ## 1 一句话定位
@@ -16,7 +16,7 @@
 
 ## 2 用到的术语
 
-以下术语均沿用 [GLOSSARY.md](../../GLOSSARY.md) 的定义，本文不重复定义：mod（mod 包）、mod.json、mod 库、链接部署、落点、非受管内容、未接管、清理旧项目残留、内容格式、内容包、插件、宿主加载器、原版基线、已改装副本、注入层、前置、分级标记（explicitContent）、导入向导、原版备份还原、环境体检、存档快照、部署台账、上次启动日志、无法生效、规则表、启用 / 部署、检查结果三档（错误 / 警告 / 提示）、校验分层（清单层 / 文件层 / 内容内部规则）、本机游戏版本。
+以下术语均沿用 [GLOSSARY.md](../../GLOSSARY.md) 的定义，本文不重复定义：mod（mod 包）、mod.json、mod 库、链接部署、落点、非受管内容、未接管、清理旧项目残留、内容格式、内容包、独立动作包、插件、宿主加载器、原版基线、已改装副本、注入层、前置、分级标记（explicitContent）、导入向导、原版备份还原、环境体检、存档快照、部署台账、上次启动日志、无法生效、规则表、启用 / 部署、检查结果三档（错误 / 警告 / 提示）、校验分层（清单层 / 文件层 / 内容内部规则）、错误码登记表、本机游戏版本。
 
 ## 3 范围（MoSCoW）
 
@@ -29,7 +29,7 @@
 | M1 | 导入标准包（zip / 目录，带 mod.json）入库到启动器安装位置；同 id 更高版本导入时提示替换旧版。入库 = 整包拷贝进 mod 库，v1 不做「原地导入」 | #6，#3 B5 | 对应 AC1；见 §4.2 |
 | M2 | 导入向导：社区原始包 → 识别已知布局 + 重排成标准包目录 + 生成 mod.json 草稿 + 用户确认后入库；识别不了的文件则拒绝并列出 | #6 | 对应 AC2 |
 | M3 | 批量导入：一个压缩包里有多个标准 mod 目录时整批导入；不做整合包的自动拆分 | #6 | — |
-| M4 | 链接部署 / 启用 / 禁用 / 卸载：目录联接 + 文件符号链接，不拷贝；只写 `BepInEx/plugins/`、`CustomMissions/`、`CustomMissions2/` 三个根；落点被占则拒绝；特权检测不通过时明确提示，不退回拷贝 | #6，#20 | 对应 AC3、AC11；单文件条目的特权来源待拍板（#3 B1，见 §4.1） |
+| M4 | 链接部署 / 启用 / 禁用 / 卸载：目录联接 + 文件符号链接，不拷贝；仅 `plugins[]` 非空时建 `BepInEx/plugins/<id>` 联接，独立动作包（`more-actions` 且 `plugins[]` 为空）v1 不自动部署（L26）；只写 `BepInEx/plugins/`、`CustomMissions/`、`CustomMissions2/` 三个根；落点被占则拒绝；特权检测不通过时明确提示，不退回拷贝 | #6，#20，#3 B1 / L26 | 对应 AC3、AC11；单文件条目的特权来源已定（#3 B1 = 甲：Windows 开发者模式，见 §4.1） |
 | M5 | 依赖与冲突检查：每次导入 / 启用 / 禁用后全量检查 + 启动前快查；三档 错误 / 警告 / 提示；硬依赖缺失 → 标「无法生效」+ 一键启用已导入的依赖；软依赖缺失 → 不阻断、不标无法生效（#3 定案 L18：软依赖 = 插件 DLL 里声明为 SoftDependency 的目标；启用某 mod 时，它 DLL 里的软依赖目标已导入但未启用 → 一条「提示」级信息，不自动启用、v1 不提供一键启用；DLL 软依赖没写进 `depends` 不算错，写了即按硬依赖处理）；规则 = 包内声明 + 内置规则表。「启用」是意图、「部署」是结果：标「无法生效」的 mod 留在启用集合里，依赖满足后的下一次检查自动部署并在界面提示 | #6，#16，#3 B4 / L18 | 对应 AC4、AC5；见 §4.4 |
 | M6 | 非受管内容：只读、最多到警告、不删；列表单列「未接管」分组，显示 GUID / DLL 文件名 / 版本，不能启停卸载，参与依赖满足与冲突判断 | #6，#16，#3 B2 | 对应 AC6；非受管内容之间的已知冲突只到提示级，见 §4.4 第 7 步 |
 | M7 | 备份还原两档：①「撤下全部 mod」= 删启动器自建的链接与自建目录；②「还原纯原版」= 以用户指定的原版基线为参照比对文件清单，列出多出来的条目，逐项确认后删除；不拷贝、不覆盖任何文件 | #6，#3 B6 | 对应 AC7；只删不补，见 §4.6 |
@@ -41,15 +41,15 @@
 | M13 | 状态与台账：不设数据库；启动器安装位置 `state/` 下每个 mod 一个状态文件 + 一份部署台账（JSON）；包目录保持纯净 | #6 | — |
 | M14 | 界面只有简体中文，用户数据原样显示 | #6 | — |
 | M15 | NSFW 开关：只影响 explicitContent 标记的可见与可安装，默认开 | #6 | 既有决定 |
-| M16 | 校验：导入时按 mod-json-v1 §6 与 JSON Schema 校验。调 Schema 库之前先做三项预检：严格 UTF-8 解码、拒绝 BOM、拒绝重复键；启动器只查清单层与文件层，内容内部规则留给 skill（含只由 skill 校验器发出的 `W_REDLINE_EXPLICIT_SUSPECT`——读任务文本的启发式，启动器不查，#3 定案 L16）。启动器的错误码与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名；对不上的在参考实现 README（`prototypes/launcher/README.md`）的对照表里列（#3 定案 L15）；error-codes.md 是两份实现共用的登记表，带「发出方」列，启动器导入期独有的 5 个码入表（`E_PLUGIN_HARD_DEP_UNDECLARED`、`E_DEP_RANGE_EXCLUDES_DLL_MIN`、`E_PLUGIN_GUID_DUP`、`W_PLUGIN_DLL_UNREADABLE`、`W_CONTENT_GATE_UNVERIFIED`），启用期 / 规则表的码不进表（#3 定案 L19）；`E_TOOL_` 前缀 = 工具自损 = 退出码 2，不进校验结论（#3 定案 L20、L21） | #6，#20，#3 B7 / B8 / L15 / L16 / L19 / L20 / L21 | 对应 AC1、AC2；库的选型见 docs/adr/0001-launcher-stack.md §2；分工见 §4.2 |
+| M16 | 校验：导入时按 mod-json-v1 §6 与 JSON Schema 校验。调 Schema 库之前先做三项预检：严格 UTF-8 解码、拒绝 BOM、拒绝重复键；启动器只查清单层与文件层（含 L25 独立动作包 `E_MORE_ACTIONS_INERT`），内容内部规则留给 skill（含只由 skill 校验器发出的 `W_REDLINE_EXPLICIT_SUSPECT`——读任务文本的启发式，启动器不查，#3 定案 L16）。启动器的错误码与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名（共 124 码 = skill 47 / 两边 68 / 启动器 9）；`error-codes.md` 是两份实现共用的登记表，带「发出方」列，启动器侧入表包含导入/闸门独有 5 码（`E_PLUGIN_HARD_DEP_UNDECLARED`、`E_DEP_RANGE_EXCLUDES_DLL_MIN`、`E_PLUGIN_GUID_DUP`、`W_PLUGIN_DLL_UNREADABLE`、`W_CONTENT_GATE_UNVERIFIED`）、独立动作包手工安装警告 `W_CONTENT_MANUAL_INSTALL`（L26）、`E_TOOL_ARGS` 及 2 个备注码（`N_PLUGIN_NATIVE_DLL`、`N_PLUGIN_DLL_UNREADABLE`），启用期 / 规则表的码不进表（#3 定案 L19 / L25 / L26）；`E_TOOL_` 前缀 = 工具自损 = 退出码 2，不进校验结论（#3 定案 L20、L21） | #6，#20，#3 B7 / B8 / L15 / L16 / L19 / L20 / L21 / L25 / L26 | 对应 AC1、AC2；库的选型见 docs/adr/0001-launcher-stack.md §2；分工见 §4.2 |
 
 ### 3.2 Should（v1 应该有）
 
 | 编号 | 需求 | 来源 | 备注 |
 | --- | --- | --- | --- |
 | S1 | 一次性「清理旧项目残留」：只列启动器能证明是旧项目留下的条目，逐项勾选 + 二次确认后删除——「不删非受管内容」的唯一例外。识别范围是封闭清单（见 §4.7；#3 定案 B3 把真实副本里 4 条旧联接与旧格式 mod.json 写明） | #6，#3 B3 | 对应第 4.7 节 |
-| S2 | 贴图包部署（ModImages 条件规则）：首选目录联接 `ModImages/<包id>/`，前提是 #10 实测 Texture Replacer 扫子目录；不通过则退到逐文件符号链接；#10 出结论前只导入 + 校验 | #6 | 闸门未通过前不部署（原型即如此） |
-| S3 | 其余内容包部署：#14 的闸门——#10 实测「加载器接受链接读取」通过后开放 | #6，#14 | 闸门通过前只导入 + 校验 |
+| S2 | 贴图包部署（ModImages 条件规则）：首选目录联接 `ModImages/<包id>/`，前提是建设地图实机验证 Texture Replacer 扫子目录（#10 原型期未测）；不通过则退到逐文件符号链接；实机闸门通过前只导入 + 校验 | #6 | 闸门未通过前不部署（原型即如此） |
+| S3 | 其余内容包部署：#14 的闸门——`custom-missions-v1` 文件符号链接读取已实测证成（`Found 8 files`）；其余格式（`SfmPoC`、`SFM_CustomStage`、`Cosplay Loader` 等）实机通过前只导入 + 校验，交建设地图实机验证 | #6，#14 | 闸门通过前只导入 + 校验 |
 
 ### 3.3 Won't（v1 不做）
 
@@ -87,13 +87,13 @@
 ### 4.2 导入标准包
 
 1. 选择 zip 或目录（M1）。
-2. 先做三项预检（严格 UTF-8 解码、拒绝 BOM、拒绝重复键），再按 JSON Schema 与 mod-json-v1 §6 校验（M16）；校验错误拒绝导入。`content[].path` 在 `plugins/` 下（`more-actions` 除外）是错误——原型只给了警告，正式实现改掉（#3 定案 A3）。
+2. 先做三项预检（严格 UTF-8 解码、拒绝 BOM、拒绝重复键），再按 JSON Schema 与 mod-json-v1 §6 校验（M16）；校验错误拒绝导入。`content[].path` 在 `plugins/` 下（`more-actions` 除外）是错误——早期原型（第三轮前）只给了警告，原型第三轮及正式实现均按错误处理（#3 定案 A3）。独立动作包（声明 `more-actions` 且 `plugins[]` 为空，L25）的 `action.json` 顶层必须含非空/非纯空白字符串键 `bundle` 或 `clipAsset`（键名不分大小写），否则报 `E_MORE_ACTIONS_INERT` 拒绝导入（自带 `plugins[]` 的 Bicycle 型包不查 `action.json` 内部）；有效的独立动作包导入时输出 `W_CONTENT_MANUAL_INSTALL`（L26）。
 3. 同 id 同版本重复导入 → 拒绝并提示；同 id 更高版本 → 提示替换旧版（M1）。
 4. 解析插件 DLL 的 BepInPlugin 元数据并与声明核对（M12）。
 5. 入库 = 把整包拷贝进启动器安装位置的 mod 库（`mods/<id>/<版本>/`），原目录保持不动，磁盘占用翻倍；v1 不做「原地导入」（#3 定案 B5）。写入该 mod 的状态文件（M13）。
 6. 导入后对当前启用集合做全量依赖与冲突检查（M5）。
 
-分工（#3 定案 B7）：启动器查**清单层**（JSON Schema + mod-json-v1 §6 条款）与**文件层**（路径、文件类型白名单、bundle 文件头——签名不是 `UnityFS` 或 size 字段 ≠ 文件大小 = 错误，格式版本 ≠ 8 或修订号不在已知列表 = 警告 `W_BUNDLE_HEADER_MISMATCH`，#3 定案 L13；`icon.png`）；**内容内部规则**（某种内容格式自己的字段规则，如任务 v1，以及 `W_REDLINE_EXPLICIT_SUSPECT` 这类读任务文本的启发式）只由 skill 校验器查，启动器不查（#3 定案 B7、L16）。启动器的错误码与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名，对不上的在参考实现 README 的对照表里列（#3 定案 L15）；error-codes.md 是共用的登记表，带「发出方」列，启动器导入期独有的 5 个码入表，启用期 / 规则表的码不进表（#3 定案 L19）。两份校验器共享同一份 Schema 与用例集，Schema 之外的手写规则各写一份（约 42 条）。
+分工（#3 定案 B7）：启动器查**清单层**（JSON Schema + mod-json-v1 §6 条款）与**文件层**（路径、文件类型白名单、bundle 文件头——签名不是 `UnityFS` 或 size 字段 ≠ 文件大小 = 错误，格式版本 ≠ 8 或修订号不在已知列表 = 警告 `W_BUNDLE_HEADER_MISMATCH`，#3 定案 L13；`icon.png`；独立动作包 `E_MORE_ACTIONS_INERT`，#3 定案 L25）；**内容内部规则**（某种内容格式自己的字段规则，如任务 v1，以及 `W_REDLINE_EXPLICIT_SUSPECT` 这类读任务文本的启发式）只由 skill 校验器查，启动器不查（#3 定案 B7、L16）。启动器的错误码与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名（#3 定案 L15）；`error-codes.md` 是共用的登记表（共 124 码 = skill 47 / 两边 68 / 启动器 9），带「发出方」列，启动器侧入表包括导入/闸门独有 5 码、`W_CONTENT_MANUAL_INSTALL`（L26）、`E_TOOL_ARGS` 及 2 个备注码，启用期 / 规则表的码不进表（#3 定案 L19 / L25 / L26）。两份校验器共享同一份 Schema 与用例集（110 条），Schema 之外的手写规则各写一份（约 42 条）。
 
 ### 4.3 导入向导
 
@@ -109,9 +109,9 @@
 2. 若为停用或卸载且 saveRisk = true：先自动生成存档快照（M11），可从快照一键恢复。
 3. 依赖与冲突检查（M5）：每次导入 / 启用 / 禁用后全量检查，启动游戏前再快查。三档结果：错误 = 拒绝本次操作，启用集合保持操作前状态；警告 = 可继续但需确认；提示 = 只显示。
 4. 依赖缺失或版本不符 → 不部署，标「无法生效」，给出「一键启用已导入的依赖」；不自动下载、无「仍然继续」（M5）。标「无法生效」的 mod 留在启用集合里：依赖满足后的下一次检查自动完成部署，并在界面提示（「启用」表达意图，「部署」是结果；#3 定案 B4）。依赖成环同样是错误：拒绝本次操作，启用集合保持操作前的样子（启用、禁用、卸载都一样；#6 补充决定）。
-5. 通过后执行链接部署 / 删链接：包内 `plugins/` → `BepInEx/plugins/<id>` 一条目录联接；内容条目按对照表落点（目录条目用目录联接，单文件条目用文件符号链接）（M4）。落点被非本启动器创建的东西占用 → 拒绝，不覆盖（#16 规则 6）；跨包 `stageType` 重复、同插件 GUID → 错误（规则 5、7）；已知冲突对、场景同名 → 警告（规则 8、9）。
+5. 通过后执行链接部署 / 删链接：**仅在 `plugins[]` 非空时**才将包内 `plugins/` → `BepInEx/plugins/<id>` 建一条目录联接（#3 定案 L26）；内容条目按对照表落点（目录条目用目录联接，单文件条目用文件符号链接）（M4）。**独立动作包**（声明 `more-actions` 且 `plugins[]` 为空，L26）v1 不自动部署：导入校验照做，启用时不建 `BepInEx/plugins/<id>` 联接也不为 `more-actions` 建链接，仅保留对 `local.sfm.moreactions` 宿主的硬依赖检查（`--with-deps` 仍会启用并部署 MoreActions 宿主）；若同包混有其它已过闸门的格式（如 `custom-missions-v1`），仅部署其它格式。独立动作包在 `import`、`enable` 与已启用状态下的 `list` 均输出 `W_CONTENT_MANUAL_INSTALL` 提示用户手动放到 `<MoreActions 插件目录>/Actions/<name>/`。自带 `plugins[]` 的动作包（Bicycle 型）行为不变。落点被非本启动器创建的东西占用 → 拒绝，不覆盖（#16 规则 6）；跨包 `stageType` 重复、同插件 GUID → 错误（规则 5、7）；已知冲突对、场景同名 → 警告（规则 8、9）。
 6. 停用 / 卸载 = 删链接；config、存档、进度一概不动。
-7. 非受管内容全程只读、至多警告、绝不删除（M6），但参与依赖满足与冲突判断（#16 规则 11）。非受管内容**之间**的已知冲突（如副本里同时手装了 Custom Missions 1.x 与 v2）只到**提示**级：只在「未接管」分组和环境体检里列出，不随每次操作重复，也不影响受管 mod 的启用（#3 定案 B2）；非受管 × 受管的互斥或冲突仍是警告。（占位：两个任务宿主是否都被 BepInEx 实际加载，等 #10 进游戏顺带确认，决定这条在体检里的措辞。）
+7. 非受管内容全程只读、至多警告、绝不删除（M6），但参与依赖满足与冲突判断（#16 规则 11）。非受管扫描（`GameScanner`）仅把 `plugins[]` 非空的已启用受管包视为占用 `BepInEx/plugins/<id>`，**不跳过**与独立动作包同名的 `BepInEx/plugins/<id>` 目录，避免吞掉该路径下的非受管占坑插件（L26）。非受管内容**之间**的已知冲突（如副本里同时手装了 Custom Missions 1.x 与 v2）只到**提示**级：只在「未接管」分组和环境体检里列出，不随每次操作重复，也不影响受管 mod 的启用（#3 定案 B2）；非受管 × 受管的互斥或冲突仍是警告。（真实日志抽样已见 1.x 与 v2 同时被加载，二者在体检里的互斥提示措辞交建设地图结合实机运行行为定稿。）
 
 ### 4.5 启动游戏与看日志
 
@@ -175,28 +175,35 @@
 | AC10 | M11 | 卸载 saveRisk = true 的 mod → 自动生成存档快照，并可从快照恢复 |
 | AC11 | M4 | 开发者模式关闭时，需要文件符号链接的操作给出明确提示，不回退拷贝 |
 
-## 6 与下游的衔接（2026-12-08 现状）
+## 6 与下游的衔接（2026-12-10 收口现状）
 
 - **#12 技术选型 → 已定**：docs/adr/0001-launcher-stack.md（C# / net6.0 / C# 10 / WPF；JSON Schema 库 JsonSchema.Net 6.0.3）。当时给它的输入仍然有效：要只读解析 .NET 元数据（M12）；要建目录联接与文件符号链接（M4）；无在线更新（W2）；简体中文界面（M14）；状态为 JSON 文件、无数据库（M13）；存档快照是少量小文件复制（M11）。
-- **#10 启动器原型 → 参考实现已做出**：`prototypes/launcher/`（`Sfm2.Launcher.Core` 核心类库 + `Sfm2.Launcher.Cli` 命令行；命令与行为见其 README.md；票面四项验收与 28 项验收脚本全部通过）。仍待它进游戏回答：内容落点的链接读取、MoreActions 扫描根、两个任务宿主是否同时加载（§7）。实测清单里的向导对 SfmPoC 包的重排（M2）、环境体检（M8）、日志面板读取（M10）、存档快照与恢复（M11）原型没有全部覆盖，建设地图按 §5 的验收标准补。
-- **#3 规格汇编 → 本文档已汇编**；校对记录见 docs/specs/crosscheck-v1.md。
-- **建设地图 → 从 `prototypes/launcher/` 起步（#3 定案 B11）**。正式实现相对原型的已知差距：手写的等价检查换成 JSON Schema 库 + 三项预检（M16）；`content[].path` 在 `plugins/` 下改按错误；支持 zip 导入；`name` 的多语言回退；规则 10（两个插件改同一界面类）；BepInEx 5 变体；界面层。
-- **命令行退出码 → 已定**（#3 负责人定案，2026-12-08）：0 = 成功；1 = 有错误（操作被拒绝或失败）；2 = 工具自身失败；3 = 阻断（未执行，不算错误）；`RESULT` 行保留。理由：与 skill 校验器对齐「2 = 工具自身失败」，阻断单独一码，脚本不必解析文本。原型的「BLOCKED 返回 0、FAIL 返回 1」只是原型做法，正式实现按本条（ADR-0001 §8 同步）。工具自损码（#3 负责人定案 L20、L21）：`E_TOOL_` 前缀 = 工具自损 = 退出码 2，工具自损不是包的问题、不进校验结论；`E_TOOL_ARGS` = 命令行用法错，`E_TOOL_ENV` = `--game` 或环境变量给的游戏目录不存在（调用方给的外部输入不存在或无效），另有 `E_TOOL_SCHEMA`；参考实现第六轮起 doctor 在游戏目录不存在时由 FAIL(1) 改为 TOOL_FAIL(2)。
+- **#10 启动器原型 → 已结案关闭，参考实现保留在 `prototypes/launcher/`**（`Sfm2.Launcher.Core` 核心类库 + `Sfm2.Launcher.Cli` 命令行；命令与行为见其 `README.md`）：
+  - 原有 31 步验收第 6 轮 31/31 PASS；第 7 轮（提交 `2a4568d`、`4d6567d`）完成 L25（`E_MORE_ACTIONS_INERT`）与 L26（独立动作包不建联接、`W_CONTENT_MANUAL_INSTALL`、`GameScanner` 不吞占坑目录非受管插件）改造，专项验收 `acceptance-r7.ps1` **14/14 PASS**。
+  - 与 skill `0.2.7` 双侧对齐：**110 条用例 MATCH 79 / MISMATCH 0 / NO_CHECK 31 / 0 条 `notWarnings` 违规**（valid 42/42，invalid 48/68，其余 20 条为任务 v1 字段级规则、按 M16 不查）；**77 个启动器码 vs 124 登记码，0 漏登 / 0 级别冲突 / 0 发出方冲突**。
+  - 进游戏实测第 1/2 轮已证成目录联接加载插件、`custom-missions-v1` 文件符号链接被宿主读取（`Found 8 files`），MoreActions 1.7.1 发现逻辑已反编译确认（`docs/research/moreactions-discovery-logic.md`，`492ccb2`）。
+  - 原型未覆盖、交建设地图按 §5 验收标准补齐的项：向导对社区包的重排（M2）、环境体检（M8）、日志面板读取（M10）、存档快照与恢复（M11）、以及 §7 的待实测/待决定交接清单。
+- **#3 规格汇编 → 本文档已收口定稿**；校对记录见 `docs/specs/crosscheck-v1.md`。
+- **建设地图 → 从 `prototypes/launcher/` 起步（#3 定案 B11）**。相对参考实现的已知建设项：支持 zip 导入；`name` 的多语言回退；规则 10（两个插件改同一界面类）；BepInEx 5 变体；WPF 界面层；以及 §7 列出的交接项。
+- **命令行退出码 → 已定**（#3 负责人定案，2026-12-08）：0 = 成功；1 = 有错误（操作被拒绝或失败）；2 = 工具自身失败；3 = 阻断（未执行，不算错误）；`RESULT` 行保留。理由：与 skill 校验器对齐「2 = 工具自身失败」，阻断单独一码，脚本不必解析文本。`E_TOOL_` 前缀 = 工具自损 = 退出码 2，工具自损不是包的问题、不进校验结论（L20、L21）；参考实现第 6/7 轮已按 0/1/2/3 与 `E_TOOL_ARGS` / `E_TOOL_ENV` / `E_TOOL_SCHEMA` / `E_TOOL_IO` 落地。
 
-## 7 尚未定案
+## 7 尚未定案与交接建设地图清单
 
-以下条目与本规格相关，但答案在别处；本文只写现状与等什么，不预设结论：
+以下条目交接给建设地图 / 实机阶段处理；本文只写现状与等什么，不预设结论：
 
 | 项 | 现状 | 等谁 / 等什么证据 |
 | --- | --- | --- |
-| 内容落点用链接读取是否被各宿主加载器接受 | 未实测；通过前内容包只导入 + 校验（S3） | #10 进游戏（SfmPoC、SFM_CustomStage、Cosplay Loader；Custom Missions v1 经文件符号链接） |
-| MoreActions 的扫描根与联接粒度（#3 A9） | 包内 `plugins/` → 一条目录联接 | #10 进游戏看 MoreActions 的发现行（`ACTION_BUNDLES_DISCOVERED` / `ACTION_BUNDLES_READY`，两处 DLL 字符串见 docs/research/host-content-scan-roots.md、docs/research/map-loader-packages.md） |
-| texture-replacer / cosplay 的联接方式 | 条件规则（S2） | #10 实测 Texture Replacer / Cosplay Loader 是否扫子目录 |
-| 两个任务宿主（Custom Missions 1.x 与 v2）是否同时被 BepInEx 加载 | 未确认 | #10 进游戏；决定 §4.4 第 7 步在体检里的措辞 |
+| 独立动作包（`more-actions` 且 `plugins[]` 为空，L26）是否自动部署 | v1 不自动部署，启用时输出 `W_CONTENT_MANUAL_INSTALL` | 建设地图评估候选项：a) 运行时定位副本内已安装的 MoreActions 插件目录并建联接到 `Actions/<name>/`；b) 保持 v1 手动安装提示 |
+| `ModImages` 子目录与 `Cosplay Loader` / `SfmPoC` / `SFM_CustomStage` 实机链接闸门（S2、S3） | 闸门未通过的格式（`texture-replacer`、`cosplay-*`、`anim-replacer`）本版只导入不部署（注：#10 原型期仅拦 `texture-replacer`、`cosplay-*`、`anim-replacer` 三类，正式 v1 按 S3 需在建设地图补齐 `SfmPoC` / `SFM_CustomStage` / `custom-missions-v2` 等实机链接读取确认） | 建设地图实机验证：Texture Replacer 是否扫 `ModImages/<包id>/` 子目录（不通过则退到逐文件符号链接）；Cosplay Loader 是否扫共享目录嵌套子目录；`SfmPoC` / `SFM_CustomStage` / `custom-missions-v2` 透过链接读取 |
+| 还原纯原版后进游戏验证（AC7 后半） | 原型已通过清单与 SHA-256 复核 | 建设地图 / 实机阶段验证还原后游戏正常启动 |
+| 两个任务宿主（Custom Missions 1.x 与 v2）在体检里的提示措辞 | 真实日志抽样已见二者同场加载（§4.4 第 7 步） | 建设地图结合实机覆盖行为定体检提示措辞 |
 | 原版文件被改动后的「从基线拷回」（#3 B6） | v1 只报告不修复（负责人确认，2026-12-08） | v2 再定：要不要加修复 |
 | 内容包之间用 `conflicts` 声明冲突（#3 A8） | 不扩展；靠落点重复、`stageType` 跨包去重、内置规则表 | 建设地图按实际样本评估 |
 
 已定、不再悬置的条目（留作索引）：
+
+- MoreActions 的扫描根与联接粒度（#3 A9 → **已闭环**，L23–L26）：反编译确认只扫 `<MoreActions 插件目录>/Actions/`（`docs/research/moreactions-discovery-logic.md`，`492ccb2`）；仅 `plugins[]` 非空时建 `BepInEx/plugins/<id>` 联接；独立动作包校验 `E_MORE_ACTIONS_INERT`、不自动部署并发 `W_CONTENT_MANUAL_INSTALL`，`GameScanner` 不跳过同路径占坑的非受管插件（§4.2、§4.4）。
+- `custom-missions-v1` 经文件符号链接读取 → **已证成**：进游戏第 1/2 轮实测日志 `Found 8 files` 并逐个列出符号链接指向的任务文件（mod-json-v1 §5）。
 
 - `anim-replacer` 宿主 GUID 未知时怎么识别 → #16 已定：规则表的匹配支持按插件 GUID 或按 DLL 文件名（AnimReplacer 用后者）；GUID 本身仍待查（mod-json-v1 §10）。
 - 依赖成环时的行为 → **已定**（#6 补充决定）：按「错误」处理——拒绝本次操作，启用集合保持操作前的样子（启用、禁用、卸载都一样）；导入单个包时，它自己的 depends 成环 → 拒绝导入（mod-json-v1 §6 已列）。
@@ -210,4 +217,6 @@
 
 ## 校对记录
 
-2026-12-08 汇编时与上游决策（#16、#20、#14、#22）、docs/specs/mod-json-v1.md、docs/specs/skill-toolchain-v1.md、docs/adr/0001-launcher-stack.md 及 GLOSSARY.md 用词交叉校对；改动与依据逐条记在 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)。
+- 2026-12-08 汇编时与上游决策（#16、#20、#14、#22）、docs/specs/mod-json-v1.md、docs/specs/skill-toolchain-v1.md、docs/adr/0001-launcher-stack.md 及 GLOSSARY.md 用词交叉校对；改动与依据逐条记在 [docs/specs/crosscheck-v1.md](crosscheck-v1.md)。
+- 2026-12-09 回写 B1 用户定案（特权来源 = 甲：Windows 开发者模式，见 §4.1）。
+- 2026-12-10 完成最终收口校对：回写定案 L23–L26 与 #10 第 7 轮 / #19 阶段 1d 结案事实，同步 `GLOSSARY.md` 与 `docs/specs/crosscheck-v1.md` §3.2 / §5。

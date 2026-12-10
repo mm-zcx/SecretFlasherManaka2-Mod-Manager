@@ -1,8 +1,8 @@
 # ADR-0001：启动器技术栈（C# / WPF / net6.0）
 
-- 版本：v1.0（汇编稿，票 #3）。最后核对：2026-12-09（2026-12-09 回写 B1 用户定案）。
+- 版本：v1.0（汇编收口稿，票 #3）。最后核对：2026-12-10（2026-12-09 回写 B1 用户定案；2026-12-10 同步 #10 / #19 结案与第 7 轮对齐状态）。
 - 状态：已采纳（2026-12-08，issue #12「定：技术选型」；#3 定案 B8 补上「JSON Schema 校验」一行）。
-- 依据的决策票号：#12（本文）、#6（需求输入）、#8（前提：skill 用 Python、两边各写一份校验器）、#3（B1：特权来源；B8：JSON Schema 库；D：按 #10 原型的实际形态回写 §8 第 3 / 4 / 5 条）、#10（原型事实）。
+- 依据的决策票号：#12（本文）、#6（需求输入）、#8（前提：skill 用 Python、两边各写一份校验器）、#3（B1：特权来源；B8：JSON Schema 库；D：按 #10 原型的实际形态回写 §8 第 3 / 4 / 5 条）、#10（原型事实与第 7 轮收口，已结案关闭）、#19（skill 原型与阶段 1d 收口，已结案关闭）。
 - 日期：2026-12-08
 - 负责人：mm-zcx
 - 决定来源：票 #12 的决策评论（2026-12-08）。本文只记录已定的决定，不新增决定；决策评论没有覆盖的问题列在 §8「尚未定案」。
@@ -67,7 +67,7 @@
 
 **负面**
 
-- .NET 6 已停止支持，没有安全更新；语言与 NuGet 依赖都受 net6.0 约束（§3）。JSON Schema 校验就是一例：基础类库没有，要靠 NuGet（docs/research/launcher-tech-selection-brief.md:52）——已定用 JsonSchema.Net 6.0.3 并钉版本（§2）；该版本的安全公告还没核对，正式实现时跑 `dotnet list package --vulnerable`。
+- .NET 6 已停止支持，没有安全更新；语言与 NuGet 依赖都受 net6.0 约束（§3）。JSON Schema 校验就是一例：基础类库没有，要靠 NuGet（docs/research/launcher-tech-selection-brief.md:52）——已定用 JsonSchema.Net 6.0.3 并钉版本（§2）；原型验收时已跑 `dotnet list package --vulnerable` 确认当前无漏洞公告，正式实现与升级框架时需复核。
 - .NET 没有建目录联接的官方 API，只能调系统命令 `mklink /J`（docs/research/launcher-tech-selection-brief.md:59）。
 - WPF 没有官方 UI 测试路径，界面自动化只能靠第三方的 FlaUI，本机未验证（docs/research/launcher-tech-selection-brief.md:51、:101）。
 - 文件符号链接要管理员或开发者模式，而本机开发者模式未开（docs/research/probe-junction-behavior.md:17、:19）；这一条任何栈都一样（docs/research/launcher-tech-selection-brief.md:42）。**更新（2026-12-09）**：用户已打开开发者模式（注册表 `AllowDevelopmentWithoutDevLicense = 1`，#3 定案 B1）；按定案，文件符号链接用 `mklink` 不带 `/D` 创建，启动器普通权限运行。
@@ -105,7 +105,7 @@
 
 - BepInEx 5（BIPInPlugin 变体）的 DLL：样本全是 BepInEx 6（docs/research/probe-srm-plugin-metadata.md:67）；named arguments 解码路径未实触发（docs/research/probe-srm-plugin-metadata.md:68）。
 - 单文件发布与 AOT 下 MetadataReader 的可用性（docs/research/probe-srm-plugin-metadata.md:69）；自包含发布的实际体积、杀软误报、代码签名（docs/research/launcher-tech-selection-brief.md:99）；探针在 .NET 10 上重新编译（docs/research/probe-srm-plugin-metadata.md:71）：net6.0 决定下不需要，升级时才做（票 #12 决策评论）。
-- 游戏透过链接读内容：插件经目录联接加载已测（票 #5），内容文件未测，留给 #10（docs/specs/mod-json-v1.md §5；docs/specs/launcher-requirements-v1.md §7）；文件符号链接本身：探针只测了目录符号链接（`mklink /D`，docs/research/probe-junction-behavior.md:18、:19、:27）。原型（#10）在提权环境建成了文件符号链接（任务包 → `CustomMissions\park-visit.json`），降权且未开开发者模式时建不成——这正是 §8 第 2 条要解决的问题。
+- 游戏透过链接读内容：插件经目录联接加载（票 #5）与 `custom-missions-v1` 经文件符号链接被宿主读取（#10 / #19 进游戏第 1/2 轮 `Found 8 files`）已实测证成；其余内容格式（`SfmPoC`、`SFM_CustomStage`、`Cosplay Loader`、`Texture Replacer`）的实机链接读取留给建设地图（`docs/specs/mod-json-v1.md` §5、§10；`docs/specs/launcher-requirements-v1.md` §7）。文件符号链接本身：探针只测了目录符号链接（`mklink /D`，docs/research/probe-junction-behavior.md:18、:19、:27）；原型（#10）在开发者模式下建成单文件符号链接并运行通过（降权且未开开发者模式时按预期失败并提示，见 §8 第 2 条）。
 - 其余：FAT32/exFAT 卷上建联接、UNC/网络路径目标的报错原文、联接成环（docs/research/probe-junction-behavior.md:33-35）；非托管 PE / 损坏 DLL 的容错路径（docs/research/probe-srm-plugin-metadata.md:70）；WPF 的 FlaUI 可用性（docs/research/launcher-tech-selection-brief.md:101）。
 - JsonSchema.Net 6.0.3 经 Json.More.Net 把 System.Text.Json 抬到 8.0.0（传递依赖）：在 net6.0 上可运行、无漏洞公告，但「换目标框架后这个传递依赖要不要钉 / 降版本」未测（#3 负责人核实，2026-12-08；建设地图提醒见 docs/specs/crosscheck-v1.md §4.4）——升级 SDK 时重新评估。
 
@@ -113,7 +113,7 @@
 
 - §3 的四条退出条件，满足任一条就重审本文。重审动作是换目标框架、重跑探针和 #10 的验收，并重新评估 System.Text.Json 8.0.0 这个传递依赖（见 §6 未测）；若因「准备发给社区」触发，还要把发布方式改成自包含单文件。
 - §8 第 2 条（特权来源）已定为开发者模式 + 文件符号链接（#3 定案 B1）；若将来改用硬链接：重审「文件符号链接」一行与 §6 的探针结论（硬链接不能跨卷，识别与删除方式也不同）。
-- #8 的前提被推翻（skill 改为与启动器共享校验代码）：复核本票的技术栈结论（票 #12 的结案条件）；#10 的实测推翻 §6 引用的探针结论（如 BepInEx 5 变体 DLL 读不出、游戏不接受链接读取）：至少重审「读 DLL 元数据」「目录联接」「文件符号链接」三行。
+- #8 的前提被推翻（skill 改为与启动器共享校验代码）：复核本票的技术栈结论（票 #12 的结案条件）；建设地图 / 实机阶段的测试推翻 §6 引用的探针结论（如 BepInEx 5 变体 DLL 读不出、其余内容格式不接受链接读取）：至少重审「读 DLL 元数据」「目录联接」「文件符号链接」三行。
 
 ## 8 尚未定案与已回写的条目
 
@@ -123,9 +123,9 @@
 
 已回写（#3 定案 D，按 #10 原型的实际形态；原型不是正式实现，建设地图可以改，改了要回来更新本节）：
 
-1. **JSON Schema 校验在 C# 侧用哪个库 → 已关闭**（#3 定案 B8）：JsonSchema.Net 6.0.3，net6.0 钉此版本，见 §2、§6。备选不采用的理由：NJsonSchema 11.x 以 draft-04 为先、2020-12 不完整；Newtonsoft.Json.Schema 3.x 是 AGPL / 商业授权（docs/research/probe-jsonschema-net.md）。
+1. **JSON Schema 校验在 C# 侧用哪个库 → 已关闭**（#3 定案 B8）：JsonSchema.Net 6.0.3，net6.0 钉此版本，见 §2、§6；第 7 轮对齐核对（110 条用例）达到 **MATCH 79 / MISMATCH 0 / NO_CHECK 31**。备选不采用的理由：NJsonSchema 11.x 以 draft-04 为先、2020-12 不完整；Newtonsoft.Json.Schema 3.x 是 AGPL / 商业授权（docs/research/probe-jsonschema-net.md）。
 2. **特权来源 → 已定案**（#3 定案 B1，用户 2026-12-09 答复「1 A / 2 你自己启动」）：甲——单文件条目保持文件符号链接（`mklink` 不带 `/D` 创建），特权来源 = 用户打开一次 Windows 开发者模式（本机已核实：注册表 `AllowDevelopmentWithoutDevLicense = 1`），启动器以普通权限运行；检测不到特权时明确提示、不回退拷贝。硬链接（乙）与混合（丙）被否，理由留在 docs/specs/launcher-requirements-v1.md §4.1 的表里。原型做法（不改系统设置，只在首次部署前实际试建一个临时文件符号链接来检测特权，不具备时提示「以管理员运行或开启开发者模式；不会改用复制」）与定案一致，保留。
-3. **命令行入口的形态**：`sfm2-launcher --home <HOME> [--game <GAME>] [--rules <rules.json>] <命令> [参数]`——全局选项在前、子命令在后；输出简体中文并带稳定的关键字（`LINK_CREATED`、`LANDING_DUP`、`REJECTED` 等），最后一行固定 `RESULT: OK | BLOCKED | FAIL`。退出码按正式约定（#3 负责人定案，2026-12-08）：0 = 成功；1 = 有错误（操作被拒绝或失败）；2 = 工具自身失败；3 = 阻断（未执行，不算错误）——与 skill 校验器对齐「2 = 工具自身失败」，阻断单独一码，脚本不必解析文本；原型的「BLOCKED 返回 0、FAIL 返回 1」只是原型做法，正式实现按此改。原型期共 11 个子命令（doctor、import、enable、disable、uninstall、list、unmanaged、check、dllinfo、remove-all、restore-pristine），详见 prototypes/launcher/README.md。
-4. **三层怎么落到工程上**：两个工程——`Sfm2.Launcher.Core`（核心类库：清单、读 DLL 元数据、规则表、依赖与冲突检查、部署、台账、还原；纯逻辑，可单元测试）+ `Sfm2.Launcher.Cli`（薄入口，只做参数解析与输出）；界面工程（WPF）原型没有建，名字未定。两个工程都目标 net6.0；原型零 NuGet 依赖，正式实现因 JSON Schema 库会多一个。
+3. **命令行入口的形态**：`sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules <rules.json>] [--schema <v1.schema.json>] <命令> [参数]`——全局选项在前、子命令在后；输出简体中文并带稳定的关键字（`LINK_CREATED`、`LANDING_DUP`、`REJECTED` 等），最后一行固定 `RESULT: OK | BLOCKED | FAIL | TOOL_FAIL`。退出码按正式约定（#3 负责人定案，2026-12-08）已在原型落地：0 = 成功；1 = 有错误（操作被拒绝或失败）；2 = 工具自身失败（`E_TOOL_*`）；3 = 阻断（未执行，不算错误）——与 skill 校验器对齐「2 = 工具自身失败」，阻断单独一码，脚本不必解析文本。原型期共 12 个子命令（`doctor`、`import`、`enable`、`disable`、`uninstall`、`list`、`unmanaged`、`check`、`dllinfo`、`schemadump`、`remove-all`、`restore-pristine`）；#10 与 #19 均已结案关闭，第 7 轮专项验收 14/14 PASS，双侧对齐 110 用例 0 MISMATCH、124 码 0 漏登（见 `docs/specs/launcher-requirements-v1.md` §6 与 `prototypes/launcher/README.md`）。
+4. **三层怎么落到工程上**：两个工程——`Sfm2.Launcher.Core`（核心类库：清单、读 DLL 元数据、规则表、依赖与冲突检查、部署、台账、还原；纯逻辑，可单元测试）+ `Sfm2.Launcher.Cli`（薄入口，只做参数解析与输出）；界面工程（WPF）原型没有建，名字未定。两个工程都目标 net6.0；`Sfm2.Launcher.Core` 仅引入一个 NuGet 依赖（`JsonSchema.Net 6.0.3`）。
 5. **界面层的自动化测试**：没有做（原型没有界面层），见上。
 6. **命令行是否随 v1 发布物分发 → 已定，不分发**（#3 负责人定案，2026-12-08）：命令行只留在仓库供开发与验收；发布物 = 界面程序 + 核心库；推社区时再评估。

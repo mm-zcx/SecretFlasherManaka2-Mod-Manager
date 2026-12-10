@@ -131,8 +131,8 @@ public static class DependencyChecker
         var landings = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in effMods)
         {
-            Add(landings, "BepInEx/plugins/" + m.Id, m.Id);
-            foreach (var c in m.Content) if (!string.IsNullOrEmpty(c.Landing) && m.UndeployedFormats.Count == 0 || !m.UndeployedFormats.Contains(c.Format)) Add(landings, c.Landing ?? "", m.Id);
+            foreach (var rel in Deployer.PlannedLandings(m))
+                Add(landings, rel, m.Id);
         }
         foreach (var kv in landings.Where(kv => kv.Value.Distinct().Count() > 1))
             r.Errors.Add(new Issue { Code = "LANDING_DUP", Mods = kv.Value.Distinct().ToList(), Message = "同落点：" + kv.Key + " 同时属于 " + string.Join("、", kv.Value.Distinct()) + "；后果是后部署的覆盖先部署的。请只启用其中一个，或改其中一方的 name。" });
@@ -215,7 +215,7 @@ public static class DependencyChecker
             var ours = new HashSet<string>(ledger.Entries.Select(e => PathUtil.Normalize(e.Path)), StringComparer.OrdinalIgnoreCase);
             foreach (var m in effMods)
             {
-                foreach (var rel in new[] { "BepInEx/plugins/" + m.Id }.Concat(m.Content.Where(c => !string.IsNullOrEmpty(c.Landing) && !m.UndeployedFormats.Contains(c.Format)).Select(c => c.Landing!)))
+                foreach (var rel in Deployer.PlannedLandings(m))
                 {
                     var full = PathUtil.Normalize(Path.Combine(gameRoot, ContentFormats.ToWindows(rel)));
                     if ((File.Exists(full) || Directory.Exists(full)) && !ours.Contains(full))

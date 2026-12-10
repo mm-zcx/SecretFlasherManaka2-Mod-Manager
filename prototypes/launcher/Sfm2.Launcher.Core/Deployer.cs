@@ -105,20 +105,29 @@ public static class Deployer
 
     public static string Full(LauncherHome h, string landingRel) => PathUtil.Normalize(Path.Combine(h.GameRoot, ContentFormats.ToWindows(landingRel)));
 
-    /// <summary>按对照表算出这个 mod 的全部链接：plugins/ → 一条目录联接；内容按粒度。</summary>
-    public static List<DeployItem> Plan(LauncherHome h, ModState s)
+    private static IEnumerable<(string LandingRel, string SourceRel, string Kind)> PlannedSpecs(ModState s)
     {
-        var pkg = h.PackageDir(s.Id, s.Version);
-        var items = new List<DeployItem>();
-        if (s.Plugins.Count > 0 || s.Content.Any(c => c.SourcePath.StartsWith("plugins/", StringComparison.OrdinalIgnoreCase)))
-            items.Add(new DeployItem("BepInEx/plugins/" + s.Id, Full(h, "BepInEx/plugins/" + s.Id), Path.Combine(pkg, "plugins"), "junction"));
+        // 定案 L26：只有 plugins[] 非空时才建 BepInEx/plugins/<id> 联接；独立动作包（plugins[] 为空 + more-actions）不建 plugins/ 联接。
+        if (s.Plugins.Count > 0)
+            yield return ("BepInEx/plugins/" + s.Id, "plugins", "junction");
         foreach (var c in s.Content)
         {
             if (!ContentFormats.TryGet(c.Format, out var fmt) || !fmt.Deployable || fmt.Granularity == "none") continue;
             if (s.UndeployedFormats.Contains(c.Format) || string.IsNullOrEmpty(c.Landing) || string.IsNullOrEmpty(c.SourcePath)) continue;
-            items.Add(new DeployItem(c.Landing, Full(h, c.Landing), Path.Combine(pkg, ContentFormats.ToWindows(c.SourcePath)), fmt.Granularity == "file-symlink" ? "symlink" : "junction"));
+            yield return (c.Landing, ContentFormats.ToWindows(c.SourcePath), fmt.Granularity == "file-symlink" ? "symlink" : "junction");
         }
-        return items;
+    }
+
+    /// <summary>该 mod 实际会部署到游戏目录的相对落点（供 DependencyChecker 判重与占坑检查共用）。</summary>
+    public static IEnumerable<string> PlannedLandings(ModState s) => PlannedSpecs(s).Select(x => x.LandingRel);
+
+    /// <summary>按对照表算出这个 mod 的全部链接：plugins[] 非空 → 一条目录联接；可部署内容按粒度。</summary>
+    public static List<DeployItem> Plan(LauncherHome h, ModState s)
+    {
+        var pkg = h.PackageDir(s.Id, s.Version);
+        return PlannedSpecs(s)
+            .Select(x => new DeployItem(x.LandingRel, Full(h, x.LandingRel), Path.Combine(pkg, x.SourceRel), x.Kind))
+            .ToList();
     }
 
     public static Outcome Deploy(LauncherHome h, ModState s, Ledger ledger)

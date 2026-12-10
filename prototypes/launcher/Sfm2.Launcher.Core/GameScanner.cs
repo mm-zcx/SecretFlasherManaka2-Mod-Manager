@@ -29,7 +29,7 @@ public static class GameScanner
         var ours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in ledger.Entries) ours.Add(PathUtil.Normalize(e.Path));
         foreach (var s in states)
-            if (s.IsEnabled || s.IsBlocked) ours.Add(PathUtil.Normalize(Path.Combine(gameRoot, "BepInEx", "plugins", s.Id)));
+            if (s.IsEnabled && s.Plugins.Count > 0) ours.Add(PathUtil.Normalize(Path.Combine(gameRoot, "BepInEx", "plugins", s.Id)));
 
         var items = new List<UnmanagedItem>();
         var visitedTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

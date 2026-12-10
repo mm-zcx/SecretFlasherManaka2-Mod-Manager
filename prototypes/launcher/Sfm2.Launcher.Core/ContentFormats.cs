@@ -40,7 +40,7 @@ public static class ContentFormats
         ["texture-replacer"] = new("texture-replacer", "texture", LandingRoot.PluginsRoot, "junction", "com.kumarin.Texture_Replacer", false,
             "待实测，闸门未通过", "同相对路径"),
         ["more-actions"] = new("more-actions", "animation", LandingRoot.None, "none", "local.sfm.moreactions", true,
-            "不另建链接，随 plugins/ 联接一起出现", "动作目录名"),
+            "不另建链接；plugins[] 非空时随 plugins/ 联接一起出现，独立动作包（plugins[] 为空）v1 不自动部署", "动作目录名"),
         ["anim-replacer"] = new("anim-replacer", "animation", LandingRoot.PluginsRoot, "junction", null, false,
             "宿主 GUID 未定，闸门未通过", "同相对路径"),
     };

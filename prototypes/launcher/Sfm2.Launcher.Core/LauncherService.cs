@@ -250,11 +250,12 @@ public sealed class LauncherService
         if (all.Count == 0) o.Lines.Add("[信息] MODS (empty)");
         foreach (var s in all)
         {
-            var links = ledger.Entries.Where(e => e.ModId == s.Id && e.Type != "directory").Select(e => PathUtil.Rel(Home.GameRoot ?? "", e.Path) + ":" + e.Type);
-            o.Lines.Add("[信息] MOD id=" + s.Id + " version=" + s.Version + " status=" + s.Status + " name=" + (s.Name ?? "") + " deployed=" + (links.Any() ? "yes" : "no") + " primaryTag=" + s.PrimaryTag);
+            var links = ledger.Entries.Where(e => e.ModId == s.Id && e.Type != "directory").Select(e => PathUtil.Rel(Home.GameRoot ?? "", e.Path) + ":" + e.Type).ToList();
+            o.Lines.Add("[信息] MOD id=" + s.Id + " version=" + s.Version + " status=" + s.Status + " name=" + (s.Name ?? "") + " deployed=" + (links.Count > 0 ? "yes" : "no") + " primaryTag=" + s.PrimaryTag);
             foreach (var l in links) o.Lines.Add("[信息]   link " + l);
-            if (s.IsEnabled && IsStandaloneActionPack(s) && !links.Any())
-                o.Lines.Add("[警告] W_CONTENT_MANUAL_INSTALL mod=" + s.Id + " 已启用但未部署：该内容需手动安装，放到 MoreActions 插件目录下的 Actions/" + (s.Content.FirstOrDefault(c => c.Format == "more-actions")?.Name ?? s.Id) + "/（启动器 v1 不自动部署独立动作包）");
+            if (s.IsEnabled && IsStandaloneActionPack(s))
+                foreach (var c in s.Content.Where(c => c.Format == "more-actions"))
+                    o.Lines.Add("[警告] W_CONTENT_MANUAL_INSTALL mod=" + s.Id + (links.Count > 0 ? " more-actions 内容未部署" : " 已启用但未部署") + "：该内容需手动安装，放到 MoreActions 插件目录下的 Actions/" + c.Name + "/（启动器 v1 不自动部署独立动作包）");
             foreach (var r in s.BlockedReasons) o.Lines.Add("[无法生效]   mod=" + s.Id + " " + r);
             if (s.EnableHints.Count > 0) o.Lines.Add("[信息]   hint: sfm2-launcher enable " + s.Id + " --with-deps （将启用 " + string.Join("、", s.EnableHints) + "）");
         }
@@ -424,7 +425,7 @@ public sealed class LauncherService
                         var d = Deployer.Deploy(Home, s, ledger);
                         o.Lines.AddRange(d.Lines); o.Warnings.AddRange(d.Warnings);
                         if (!d.Ok) { o.Ok = false; o.Error = d.Error; return; }
-                        s.DeployedAt = Now();
+                        if (d.Created.Count > 0 || ledger.Entries.Any(e => e.ModId == s.Id && e.Type != "directory")) s.DeployedAt = Now();
                     }
                     s.Status = "enabled";
                     o.Lines.Add("[OK] ENABLED mod=" + s.Id + " version=" + s.Version);

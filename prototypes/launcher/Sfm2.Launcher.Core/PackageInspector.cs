@@ -273,10 +273,10 @@ public static class PackageInspector
                             if (!string.Equals(Path.GetFileName(full), c.Name, StringComparison.Ordinal))
                                 f.Add(Err("E_CONTENT_NAME_MISMATCH", loc + "/name", "more-actions 的 name 必须等于目录名：name='" + c.Name + "'，目录 '" + Path.GetFileName(full) + "'"));
                             // 定案 L25：独立动作包（声明了 more-actions 内容且 plugins[] 为空）里的 action.json
-                            // 若顶层既没有 bundle 也没有 clipAsset（键名不分大小写），MoreActions 宿主会静默跳过、装了也不生效 → 拒绝导入。
+                            // 若顶层既没有有效的 bundle 也没有有效的 clipAsset 键（键名不分大小写），MoreActions 宿主会静默跳过、装了也不生效 → 拒绝导入。
                             // 自带插件 DLL 的包（Bicycle 型）不查 action.json 内部（宿主插件自读，属调参覆盖）。
-                            if (standalone && ajDoc!.RootElement.ValueKind == JsonValueKind.Object && !HasDiscoverableKey(ajDoc.RootElement))
-                                f.Add(Err("E_MORE_ACTIONS_INERT", Rel(aj), "action.json 里既没有 bundle 也没有 clipAsset 键：MoreActions 宿主会静默跳过，装了也不会生效"));
+                            if (standalone && (ajDoc!.RootElement.ValueKind != JsonValueKind.Object || !HasDiscoverableKey(ajDoc.RootElement)))
+                                f.Add(Err("E_MORE_ACTIONS_INERT", Rel(aj), "action.json 顶层既没有有效的 bundle 也没有 clipAsset 键：MoreActions 宿主会静默跳过，装了也不会生效"));
                         }
                         if (standalone)
                             f.Add(Warn("W_CONTENT_MANUAL_INSTALL", loc, "该内容需手动安装：放到 MoreActions 插件目录下的 Actions/" + c.Name + "/（启动器 v1 不自动部署独立动作包）"));
@@ -402,12 +402,16 @@ public static class PackageInspector
         return r;
     }
 
-    /// <summary>定案 L25/F3：action.json 顶层带 bundle 或 clipAsset 键（键名不分大小写）才会被 MoreActions 宿主注册。</summary>
+    /// <summary>定案 L25/F3：action.json 顶层带非空字符串键 bundle 或 clipAsset（键名不分大小写）才会被 MoreActions 宿主注册。</summary>
     private static bool HasDiscoverableKey(JsonElement root)
     {
         foreach (var prop in root.EnumerateObject())
-            if (prop.Name.Equals("bundle", StringComparison.OrdinalIgnoreCase) || prop.Name.Equals("clipAsset", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!prop.Name.Equals("bundle", StringComparison.OrdinalIgnoreCase) && !prop.Name.Equals("clipAsset", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (prop.Value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(prop.Value.GetString()))
                 return true;
+        }
         return false;
     }
 

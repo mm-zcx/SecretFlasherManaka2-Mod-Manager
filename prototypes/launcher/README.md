@@ -123,9 +123,9 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 4. **清单层条款**（`ManifestRules.cs`，Schema 表达不了的）：根级必填分三档（缺 `explicitContent` / `saveRisk` 单独报红线码；其它缺 → `E_SCHEMA_REQUIRED`）；未知字段；四个字符串数组与 depends / conflicts 的 GUID 不重复；`primaryTag ∈ tags`；`plugins` 与 `content` 不能都是空数组；name 每语言 ≤ 64 字符、要有 zh-CN 或 en；语言码规范写法；gameVersions 含本机版本（版本来自 `--game-version` / `SFM2_GAME_VERSION`，没给就不查）；depends 的版本范围写法；单包自环；conflicts 自相矛盾；depends 指向包外插件。
 5. **文件层**（`PackageInspector.cs`）：
    - `plugins[]`：`path` 必须指到 DLL（文件，或含 DLL 的目录）；**以 DLL 为准**：声明的 GUID 与版本必须与 DLL 元数据里的 BepInPlugin 一致；DLL 的每个**硬依赖**必须出现在 `depends` 且版本范围盖得住最低版本（软依赖只警告）；同一 GUID 出现在多个 DLL → 错误；包内插件互相硬依赖成环 → 错误。
-   - `content[]`：`path` 存在、文件 / 目录种类与格式相符；`sfmpoc-map` 的 `map.json` 必须有且 `id = name`，`more-actions` 必须有 `action.json` 且目录名 = `name`；包内落点（§4 对照表）不重复。
+   - `content[]`：`path` 存在、文件 / 目录种类与格式相符；`sfmpoc-map` 的 `map.json` 必须有且 `id = name`，`more-actions` 必须有 `action.json` 且目录名 = `name`；**独立动作包**（声明了 `more-actions` 内容且 `plugins[]` 为空，L25）的 `action.json` 顶层必须是非空字符串键 `bundle` 或 `clipAsset`（键名不分大小写），否则 MoreActions 宿主静默跳过、报 `E_MORE_ACTIONS_INERT` 拒绝导入（自带插件 DLL 的 Bicycle 型包不查 `action.json` 内部）；包内落点（§4 对照表）不重复。
    - 文件：文件名不在该格式的白名单里 → 错误（`plugins/` 下另有插件目录白名单，含 `.dll` `.pdb` `.toml` 等，`.bytes` 不在清单里）；`.bundle` 文件头：签名不是 `UnityFS`、头解析不了、size 字段 ≠ 文件大小 → 错误，格式版本 ≠ 8 或修订号不在已知列表 → 警告；`.json` 必须可解析；`icon.png` 必须是结构完好的 PNG。
-   - 警告：`plugins.path` 目录里有多个 DLL、`plugins/` 下有未声明的 DLL（导入照常成功，BepInEx 会加载它）、系统垃圾文件、包里未被引用的文件、带资源却无 README、目录名 / 文件名与 `name` 不同、v1 与 v2 同时存在、声明了内容格式却没在 depends 里写宿主。
+   - 警告：`plugins.path` 目录里有多个 DLL、`plugins/` 下有未声明的 DLL（导入照常成功，BepInEx 会加载它）、系统垃圾文件、包里未被引用的文件、带资源却无 README、目录名 / 文件名与 `name` 不同、v1 与 v2 同时存在、声明了内容格式却没在 depends 里写宿主、独立动作包（`more-actions` 且 `plugins[]` 为空，L26）带 `W_CONTENT_MANUAL_INSTALL`。
 
 **不查的**（M16：只由 skill 校验器查）：任务 v1 JSON 的字段级规则（`E_MISSION1_FIELD` 等）、坐标占位（`W_COORD_*`）、任务文本里的成人状态词（`W_REDLINE_EXPLICIT_SUSPECT`）。启动器对任务 v1 文件只查文件层（编码 / 大小 / 语法 / 重复键 / 根是对象），码名与参考实现相同（`E_MISSION1_JSON` 等）。
 
@@ -133,7 +133,7 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 
 ## 6. 错误码对照（启动器 ↔ skill 校验器）
 
-码名与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名，两边的判定按 mod-json-v1 §6 对齐。对齐程度用仓库的用例集核对过六轮，最后三轮（定稿 107 条，skill 0.2.5）结果相同：**MATCH 76 / MISMATCH 0 / NO_CHECK 31**，NO_CHECK 全是 M16 规定只由 skill 查的内容内部规则；valid 41/41 导入成功，invalid 46 条拒绝且错误码恰好相等，另 20 条只因为任务 v1 字段级规则而 invalid。第六轮另把启动器会发出的全部码与登记表（现在是两份实现共用的，带「发出方」列）逐个比过：75 个码（含本轮补的 `E_TOOL_ARGS` / `E_TOOL_ENV` / `E_TOOL_SCHEMA`），登记表全部已列（第五轮漏的两个备注码已补）；级别没有不一致，含义 / 发出方有出入 3 处记在仓库外 `cases-check6/registry-gap.md`（第五轮报的 8 处登记表已改掉）。用例记录见仓库外 `cases-check6/RESULT.md`（第三至五轮的 `cases-check3\`、`cases-check4\`、`cases-check5\` 保留作对照）。
+码名与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名，两边的判定按 mod-json-v1 §6 对齐。对齐程度用仓库的用例集核对过七轮：第六轮（定稿 107 条，skill 0.2.5）为 **MATCH 76 / MISMATCH 0 / NO_CHECK 31**（NO_CHECK 全是 M16 规定只由 skill 查的内容内部规则；valid 41/41 导入成功，invalid 46 条拒绝且错误码恰好相等，另 20 条只因为任务 v1 字段级规则而 invalid），当时 75 个启动器码在登记表全部已列（含义 / 发出方有出入 3 处记在仓库外 `cases-check6/registry-gap.md`，记录见 `cases-check6/RESULT.md`，`cases-check3\`–`cases-check5\` 保留作对照）。第七轮实现定案 L25/L26 后的正式核对结果为：107 条用例 **MATCH 75 / MISMATCH 1（仅 `valid/more-actions-config`，因 skill 侧 `#19` 阶段 1d 尚未同步）/ NO_CHECK 31 / 0 notWarnings 违规**；登记表核对 **77 个启动器码 vs 122 登记码**，仅缺新增的 `E_MORE_ACTIONS_INERT` 与 `W_CONTENT_MANUAL_INSTALL`（待 `#19` 1d 补表），0 级别/发出方冲突（记录见仓库外 `cases-check7/RESULT.md` 与 `cases-check7/registry-gap.md`）。
 
 **两边同名、同级别**（启动器按这些码发，判定与参考实现一致）：
 
@@ -161,7 +161,9 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 | `E_DEP_RANGE_EXCLUDES_DLL_MIN` | 错误 | `depends` 的版本范围盖不住 DLL 里写的最低版本 |
 | `E_PLUGIN_GUID_DUP` | 错误 | 同一插件 GUID 出现在多个 DLL |
 | `W_PLUGIN_DLL_UNREADABLE` | 警告 | 声明过的 DLL 读不出 .NET 元数据 |
+| `E_MORE_ACTIONS_INERT` | 错误 | 独立动作包（声明 `more-actions` 且 `plugins[]` 为空，L25）的 `action.json` 顶层既无有效 `bundle` 也无 `clipAsset` 键（非对象根、缺键或空值均拒导）；MoreActions 宿主会静默跳过、装了也不生效 |
 | `W_CONTENT_GATE_UNVERIFIED` | 警告 | 内容格式的闸门没通过，本版只导入不部署（部署层的概念，不属于包校验规范） |
+| `W_CONTENT_MANUAL_INSTALL` | 警告 | 独立动作包（声明 `more-actions` 且 `plugins[]` 为空，L26）v1 不自动部署，须手动放到 MoreActions 插件目录下的 `Actions/<name>/`（`import`、`enable` 与已启用状态下的 `list` 都会输出） |
 | `E_TOOL_IO` | 工具自损（退出码 2） | 读 mod.json 时系统 I/O 失败：不是包的问题，是启动器自己没读成 |
 | `E_TOOL_ARGS` | 工具自损（退出码 2） | 命令行用法错：没给命令、缺 `--home`、全局选项缺少值、命令参数不足、未知命令 |
 | `E_TOOL_ENV` | 工具自损（退出码 2） | `--game` 给的游戏副本目录（或 `settings.json` 里记的那个）不存在。启动器不从环境变量读游戏目录；它读的环境变量只有 `SFM2_GAME_VERSION` 与 `SFM2_LAUNCHER_SCHEMA` |
@@ -189,6 +191,7 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 | `E_TOOL_IO` 的退出码 | 原来按包校验错误处理：RESULT: FAIL、退出码 1；登记表把它定为「工具」级 | 改成工具自损：RESULT: TOOL_FAIL、退出码 2（`ModManifest.cs` 抛 `LauncherException`） |
 | 本机游戏版本写死 1.1.3 | 导入时固定按 1.1.3 比对 `gameVersions`、发 `W_GAMEVERSIONS_LACKS_LOCAL`，与 #3 定案 L4（版本由外部给）不符 | 改成只从 `--game-version` 或环境变量 `SFM2_GAME_VERSION` 取，默认空 = 不比对、不警告（`ValidationSupport.cs`、`ManifestRules.cs`、`LauncherService.cs`、`Program.cs`）；验收脚本第 0d 步与用例 `warn-gameversion` 覆盖 |
 | 工具自损路径不带码 | 用法错、游戏目录不存在、Schema 找不到只打印 `TOOL <文字>`，登记表没法机检 | 补 `E_TOOL_ARGS` / `E_TOOL_ENV` / `E_TOOL_SCHEMA`（`LauncherException` 带上 `Code`，`Program.cs` 里直接打印的用法错也带码），都是退出码 2 |
+| `more-actions` 独立动作包误部署且不拦无用 `action.json` | 以前把含 `plugins/...` 内容路径的包一律联接到 `BepInEx/plugins/<id>`，但反编译确认 MoreActions 1.7.1 只扫自身 `Actions/` 且会静默跳过缺 `bundle`/`clipAsset` 的 `action.json` | 第七轮按定案 L25/L26 修正：独立动作包（`more-actions` 且 `plugins[]` 为空）缺有效 `bundle`/`clipAsset` 报 `E_MORE_ACTIONS_INERT` 拒导；有效独立包在 `import`/`enable`/`list` 发 `W_CONTENT_MANUAL_INSTALL`，`enable` 不建 `BepInEx/plugins/<id>` 与 `more-actions` 链接（仍检查宿主硬依赖、混装其它格式仍部署）；`plugins[]` 非空的 Bicycle 型照旧联接且不发上述码 |
 ## 7. 启用、检查、部署、还原（照规格）
 
 **启用与检查**（M5、#16 三档规则）
@@ -200,7 +203,8 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 - 非受管内容（M6）只读、只警告、绝不删，但**参与依赖满足与冲突判断**（例如任务包依赖的宿主插件 `SFM_custom_mission` 就在副本里）。
 
 **部署**（M4）
-- `plugins/` → `<GAME>/BepInEx/plugins/<id>` 一条目录联接（`mklink /J`）指向库里的 `plugins/`；内容按对照表：目录 = 联接，单文件（如 `CustomMissions/<name>.json`）= 文件符号链接（`mklink`）。上级目录不存在时由启动器创建并登记为 `directory`。
+- 只有 `plugins[]` 非空时才建 `<GAME>/BepInEx/plugins/<id>` 目录联接（`mklink /J`）指向库里的 `plugins/`；内容按对照表：目录 = 联接，单文件（如 `CustomMissions/<name>.json`）= 文件符号链接（`mklink`）。上级目录不存在时由启动器创建并登记为 `directory`。
+- **独立动作包**（声明 `more-actions` 且 `plugins[]` 为空，L26）：不建 `BepInEx/plugins/<id>` 联接，也不为 `more-actions` 建任何链接（若同包混有其它已通过闸门的格式如 `custom-missions-v1`，仅部署其它格式）；仍保留对 `local.sfm.moreactions` 宿主的硬依赖检查（`enable --with-deps` 会照常启用并部署 MoreActions 宿主）。独立包启用后 `status=enabled`、台账无该包链接、`list` 显示 `deployed=no` 并输出 `W_CONTENT_MANUAL_INSTALL`。自带插件 DLL 的动作包（Bicycle 型，`plugins[]` 非空）行为不变。
 - 特权检测是**实测**：部署前在 `<HOME>` 下试建一个临时文件符号链接、随即删除。不行就提示「需要管理员权限或开启 Windows 开发者模式；启动器不会改用复制。」并失败。目录联接不需要特权。
 - 落点已存在且不是本 mod 的台账条目 → 拒绝并回滚本次已建链接。
 - 撤下时只删链接本身（先核对目标仍在），再按深度删掉启动器自建且已空的目录。
@@ -219,7 +223,7 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 - 按 M16 不查内容内部规则（任务 v1 字段、坐标占位、成人状态词）。
 - 导入只认目录，不认 zip；没有下载、没有版本更新检查。
 - 本机游戏版本不自动探测（不读游戏目录里的版本信息），要靠 `--game-version` 或环境变量 `SFM2_GAME_VERSION` 给；没给就不查 `gameVersions`。
-- 内容格式闸门：只有 `custom-missions-v1/v2`、`sfmpoc-map`、`customstage`、`more-actions` 会部署；`cosplay-*`、`texture-replacer`、`anim-replacer` 在规格里标「待实测」，原型只导入并警告「闸门未通过，不部署」。
+- 内容格式闸门：只有 `custom-missions-v1/v2`、`sfmpoc-map`、`customstage` 会由启动器按落点自动部署；`more-actions` 仅在自带插件 DLL（`plugins[]` 非空，Bicycle 型）时随 `plugins/` 联接进入游戏，**独立动作包**（`plugins[]` 为空，L26）v1 只做导入校验与依赖检查、不自动部署（发 `W_CONTENT_MANUAL_INSTALL` 提示手动放到 MoreActions 的 `Actions/<name>/`）；`cosplay-*`、`texture-replacer`、`anim-replacer` 在规格里标「待实测」，原型只导入并警告「闸门未通过，不部署」。
 - 规则 10（两插件补同一界面类）无法静态判断，未实现。
 - 加载器互斥 / 清单冲突的一侧是非受管内容时只出警告（#16 规则 11：非受管只警告不出错误）。
 - 还原纯原版不做哈希比对，除非加 `--verify-hashes`（验收脚本另外用独立脚本复核清单与哈希）。
@@ -243,5 +247,6 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 - 验收脚本：`D:\AppPath\sfm2-prototypes\launcher\acceptance.ps1`（`-Tag <标签>`；每次重跑都会重新构建、重新 robocopy 一份干净副本），汇总在 `<EVIDENCE>\acceptance-summary-<标签>.txt`。
 - 用例核对（第六轮）：`scripts/run-cases6.sh`（逐条 import，每条全新 home，带 `--game-version 1.1.3`）+ `scripts/classify6.py`（与 `cases.json` 的 expect 对比，含 notWarnings）+ `scripts/cases6-report.py` + `scripts/cases6-result.py`，结果在 `D:\AppPath\sfm2-prototypes\launcher\cases-check6\RESULT.md`、`results.json`、`table.md`（第三至五轮的 `cases-check3\`、`cases-check4\`、`cases-check5\` 保留作对照）。
 - 登记表核对（只报告，不改表）：`scripts/registry-gap-data6.py`（取数）+ `scripts/gen-registry-gap6.py` + `scripts/registry-gap6.py`，结果在 `D:\AppPath\sfm2-prototypes\launcher\cases-check6\registry-gap.md`（第五轮的是 `registry-gap-data.py` + `registry-gap.py` → `cases-check5\registry-gap.md`）。
-- 验收记录：`D:\AppPath\sfm2-prototypes\launcher\RESULT.md`（每步命令与输出摘要、PASS / FAIL 表、未测清单、发现的问题、对规格的疑问、进游戏验证步骤、第三轮至第六轮的改造记录）。验收脚本共 31 步，最后一轮（accept10）31/31。
+- 验收记录：`D:\AppPath\sfm2-prototypes\launcher\RESULT.md`（每步命令与输出摘要、PASS / FAIL 表、未测清单、发现的问题、对规格的疑问、进游戏验证步骤、第三轮至第七轮的改造与验收记录）。原有验收脚本共 31 步，第六轮（accept10）31/31。
+- 第七轮（L25/L26）正式构建、验收与核对产物（仓库外）：构建输出 `D:\AppPath\sfm2-prototypes\launcher\r7\build-impl\`，专项验收脚本 `D:\AppPath\sfm2-prototypes\launcher\r7\acceptance-r7.ps1`（14/14 PASS，含同名占坑目录非受管插件不丢失校验），用例与登记表核对结果见 `D:\AppPath\sfm2-prototypes\launcher\cases-check7\RESULT.md` 与 `D:\AppPath\sfm2-prototypes\launcher\cases-check7\registry-gap.md`（以及总记录 `D:\AppPath\sfm2-prototypes\launcher\RESULT.md`），保持仓库内无 `bin/`、`obj/` 残留。
 - 进游戏验证用的 7 个 mod：验收脚本第 E 步留下「干净副本 + P1 + P2」后，跑 `bash scripts/deploy7.sh` 再部署三个盲测任务包与 Bicycle + MoreActions；证据 `<EVIDENCE>\final-*.log`、`final-state7.txt`。

@@ -223,6 +223,16 @@ def load_schema(explicit: str | None) -> tuple[dict[str, Any], dict[str, str]]:
     raise ToolError("找不到 mod-json v1.schema.json（--schema / 环境变量 SFM2_MOD_JSON_SCHEMA / 仓库 schemas/mod-json / skill 自带副本都没有）")
 
 
+def has_more_actions_discoverable_key(data: Any) -> bool:
+    """定案 L25：action.json 根须为对象且顶层带非空/非纯空白字符串键 bundle 或 clipAsset（键名不分大小写）。"""
+    if not isinstance(data, dict):
+        return False
+    for key, val in data.items():
+        if key.lower() in ("bundle", "clipasset") and isinstance(val, str) and val.strip():
+            return True
+    return False
+
+
 def read_png_size(raw: bytes) -> tuple[int, int] | None:
     if len(raw) < 24 or not raw.startswith(b"\x89PNG\r\n\x1a\n") or raw[12:16] != b"IHDR":
         return None
@@ -533,6 +543,11 @@ def validate_pack(pack_dir: str, schema_path: str | None = None, game_version: s
                 adata, aproblems = read_json_strict(act)
                 for code, message in aproblems:
                     errors.append(err({"ENCODING": "E_CONTENT_ENCODING"}.get(code, "E_CONTENT_JSON"), f"{rel}/action.json", message))
+                # 定案 L25：独立动作包（声明了 more-actions 且 plugins[] 为空）的 action.json 必须带有效 bundle 或 clipAsset，否则宿主静默跳过。
+                # 自带 plugins[] 的 Bicycle 型包跳过内部检查。
+                if not any(c in ("IO", "ENCODING", "SIZE", "SYNTAX") for c, _ in aproblems) and not arr("plugins") and not has_more_actions_discoverable_key(adata):
+                    errors.append(err("E_MORE_ACTIONS_INERT", f"{rel}/action.json",
+                                      "独立动作包（plugins[] 为空）的 action.json 根不是对象，或顶层既没有有效的 bundle 也没有 clipAsset 键（键名不分大小写）：MoreActions 宿主会静默跳过，装了也不会生效"))
             if stem != name:
                 errors.append(err("E_CONTENT_NAME_MISMATCH", f"{cpath}/name", f"more-actions 不建链接、目录名就是落点名，name 必须等于目录名 {stem!r}，实际 {name!r}"))
         elif fmt == "custom-missions-v1" and isinstance(name, str) and stem != name:

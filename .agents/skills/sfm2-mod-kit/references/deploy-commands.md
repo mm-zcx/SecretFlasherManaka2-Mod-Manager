@@ -6,7 +6,7 @@
 
 1. 包放在启动器的 mod 库里（原型期：用户指定的任意目录，不要放进游戏目录）；游戏副本里**只放链接**。
 2. `plugins/` → `<游戏目录>/BepInEx/plugins/<包 id>`，一条目录联接（junction）。
-3. 每个 `content` 条目 → 该格式的落点（见下表）：目录条目用目录联接，单文件条目用文件符号链接；`more-actions` 不建链接（随 `plugins/` 联接一起进去）。
+3. 每个 `content` 条目 → 该格式的落点（见下表）：目录条目用目录联接，单文件条目用文件符号链接；`more-actions` 分两种：自带 `plugins[]` 的（Bicycle 型）随 `plugins/` 联接一起进去由自身插件读取；`plugins[]` 为空的独立动作包 v1 不自动建链接，需用户手动放到 MoreActions 插件目录下的 `Actions/<name>/`。
 4. 落点的上级目录不存在时先创建（如 `SfmPoC/Maps/`）。
 5. 落点已经有东西、且不是启动器/skill 建的链接 → **不覆盖，停下来问用户**（§5："never overwrite"）。
 6. 可写根只有三个：`BepInEx/plugins/`、`CustomMissions/`、`CustomMissions2/`；其它位置一律不碰。
@@ -27,7 +27,7 @@
 | cosplay-material | 目录 | `BepInEx/plugins/ModMaterials/<name>/` | 目录联接 |
 | texture-replacer | 目录 | `BepInEx/plugins/ModImages/<包内相对路径>`（每个文件一条；平铺目录的联接方式未定，见 §10） | 文件符号链接 |
 | anim-replacer | 目录 | `BepInEx/plugins/AnimReplacer/<包内相对路径>` | 目录联接 |
-| more-actions | `plugins/…/Actions/<name>` | 无（随 plugins/ 联接） | — |
+| more-actions | `plugins/…/Actions/<name>` | 带 `plugins[]`：随 `plugins/` 联接；独立动作包（`plugins[]` 为空）：手动放到 `MoreActions/Actions/<name>/` | — |
 
 ## 怎么生成命令
 

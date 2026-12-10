@@ -133,7 +133,7 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 
 ## 6. 错误码对照（启动器 ↔ skill 校验器）
 
-码名与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名，两边的判定按 mod-json-v1 §6 对齐。对齐程度用仓库的用例集核对过七轮：第六轮（定稿 107 条，skill 0.2.5）为 **MATCH 76 / MISMATCH 0 / NO_CHECK 31**（NO_CHECK 全是 M16 规定只由 skill 查的内容内部规则；valid 41/41 导入成功，invalid 46 条拒绝且错误码恰好相等，另 20 条只因为任务 v1 字段级规则而 invalid），当时 75 个启动器码在登记表全部已列（含义 / 发出方有出入 3 处记在仓库外 `cases-check6/registry-gap.md`，记录见 `cases-check6/RESULT.md`，`cases-check3\`–`cases-check5\` 保留作对照）。第七轮实现定案 L25/L26 后的正式核对结果为：107 条用例 **MATCH 75 / MISMATCH 1（仅 `valid/more-actions-config`，因 skill 侧 `#19` 阶段 1d 尚未同步）/ NO_CHECK 31 / 0 notWarnings 违规**；登记表核对 **77 个启动器码 vs 122 登记码**，仅缺新增的 `E_MORE_ACTIONS_INERT` 与 `W_CONTENT_MANUAL_INSTALL`（待 `#19` 1d 补表），0 级别/发出方冲突（记录见仓库外 `cases-check7/RESULT.md` 与 `cases-check7/registry-gap.md`）。
+码名与 `.agents/skills/sfm2-mod-kit/references/error-codes.md` 同名，两边的判定按 mod-json-v1 §6 对齐。对齐程度用仓库的用例集核对过七轮：第六轮（定稿 107 条，skill 0.2.5）为 **MATCH 76 / MISMATCH 0 / NO_CHECK 31**（NO_CHECK 全是 M16 规定只由 skill 查的内容内部规则；valid 41/41 导入成功，invalid 46 条拒绝且错误码恰好相等，另 20 条只因为任务 v1 字段级规则而 invalid），当时 75 个启动器码在登记表全部已列（含义 / 发出方有出入 3 处记在仓库外 `cases-check6/registry-gap.md`，记录见 `cases-check6/RESULT.md`，`cases-check3\`–`cases-check5\` 保留作对照）。第七轮实现定案 L25/L26 并在 `#19` 阶段 1d（skill 0.2.7、用例扩至 110 条、登记表扩至 124 码）对齐后的正式核对结果为：110 条用例 **MATCH 79 / MISMATCH 0 / NO_CHECK 31 / 0 notWarnings 违规**（valid 42/42，invalid 48/68）；登记表核对 **77 个启动器码 vs 124 登记码**，**0 漏登 / 0 级别冲突 / 0 发出方冲突**（记录见仓库外 `cases-check7/RESULT.md` 与 `cases-check7/registry-gap.md`）。
 
 **两边同名、同级别**（启动器按这些码发，判定与参考实现一致）：
 
@@ -143,7 +143,7 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 | Schema | `E_SCHEMA_REQUIRED` `E_SCHEMA_PATTERN` `E_SCHEMA_ENUM` `E_SCHEMA_CONST` `E_SCHEMA_TYPE` `E_SCHEMA_MINLENGTH` `E_SCHEMA_MAXLENGTH` `E_SCHEMA_MINITEMS` `E_SCHEMA_MAXITEMS` `E_SCHEMA_MINPROPERTIES` | — |
 | 清单条款 | `E_TAG_PRIMARY_NOT_IN_TAGS` `E_EMPTY_NO_PLUGIN_NO_CONTENT` `E_REDLINE_EXPLICIT_MISSING` `E_REDLINE_SAVERISK_MISSING` `E_DEP_VERSION_RANGE_INVALID` `E_DEP_CYCLE` | `W_DEP_EXTERNAL` `W_DEP_CONFLICT_SELF` |
 | 插件 | `E_PLUGIN_PATH_MISSING` `E_PLUGIN_PATH_NOT_DLL` `E_PLUGIN_GUID_MISMATCH` `E_PLUGIN_VERSION_MISMATCH` | `W_PLUGIN_DIR_MULTIPLE_DLL` `W_PLUGIN_UNDECLARED_DLL` |
-| 内容 | `E_CONTENT_PATH_MISSING` `E_CONTENT_PATH_KIND` `E_CONTENT_FILE_MISSING` `E_CONTENT_NAME_MISMATCH` `E_CONTENT_CONFLICT_KEY` `E_CONTENT_JSON` `E_CONTENT_ENCODING` | `W_CONTENT_NAME_DIFFERS` `W_DEP_HOST_NOT_DECLARED` `W_CONTENT_HOST_GUID_UNKNOWN` `W_MISSION_V1_V2_BOTH` |
+| 内容 | `E_CONTENT_PATH_MISSING` `E_CONTENT_PATH_KIND` `E_CONTENT_FILE_MISSING` `E_CONTENT_NAME_MISMATCH` `E_CONTENT_CONFLICT_KEY` `E_CONTENT_JSON` `E_CONTENT_ENCODING` `E_MORE_ACTIONS_INERT`（独立动作包 L25） | `W_CONTENT_NAME_DIFFERS` `W_DEP_HOST_NOT_DECLARED` `W_CONTENT_HOST_GUID_UNKNOWN` `W_MISSION_V1_V2_BOTH` |
 | 文件类型 / 资源 | `E_FILETYPE_NOT_ALLOWED` `E_BUNDLE_HEADER`（签名不是 UnityFS、头解析不了、size 字段 ≠ 文件大小；负责人定案 L13） `E_ICON_INVALID`（结构检查：签名 / IHDR / 逐块 CRC / IEND，不做像素级解码） | `W_BUNDLE_HEADER_MISMATCH`（格式版本 ≠ 8 或引擎修订不在已知列表；L13） `W_FILETYPE_SYSTEM_JUNK` `W_PACK_UNREFERENCED_FILE` `W_ICON_SIZE` `W_REDLINE_ASSETS_PROVENANCE` `W_REDLINE_NO_README` `W_REDLINE_SAVERISK_FALSE` |
 | 任务 v1 文件层 | `E_MISSION1_ENCODING` `E_MISSION1_SIZE` `E_MISSION1_JSON` `E_MISSION1_DUP_KEY` `E_MISSION1_ROOT` `E_MISSION1_IO` | — |
 
@@ -161,7 +161,6 @@ sfm2-launcher [--home <HOME>] [--game <GAME>] [--game-version <版本>] [--rules
 | `E_DEP_RANGE_EXCLUDES_DLL_MIN` | 错误 | `depends` 的版本范围盖不住 DLL 里写的最低版本 |
 | `E_PLUGIN_GUID_DUP` | 错误 | 同一插件 GUID 出现在多个 DLL |
 | `W_PLUGIN_DLL_UNREADABLE` | 警告 | 声明过的 DLL 读不出 .NET 元数据 |
-| `E_MORE_ACTIONS_INERT` | 错误 | 独立动作包（声明 `more-actions` 且 `plugins[]` 为空，L25）的 `action.json` 顶层既无有效 `bundle` 也无 `clipAsset` 键（非对象根、缺键或空值均拒导）；MoreActions 宿主会静默跳过、装了也不生效 |
 | `W_CONTENT_GATE_UNVERIFIED` | 警告 | 内容格式的闸门没通过，本版只导入不部署（部署层的概念，不属于包校验规范） |
 | `W_CONTENT_MANUAL_INSTALL` | 警告 | 独立动作包（声明 `more-actions` 且 `plugins[]` 为空，L26）v1 不自动部署，须手动放到 MoreActions 插件目录下的 `Actions/<name>/`（`import`、`enable` 与已启用状态下的 `list` 都会输出） |
 | `E_TOOL_IO` | 工具自损（退出码 2） | 读 mod.json 时系统 I/O 失败：不是包的问题，是启动器自己没读成 |

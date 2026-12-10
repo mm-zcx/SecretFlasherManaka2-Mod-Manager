@@ -1,7 +1,7 @@
 {
   "$doc": "日志关键行表（可编辑）。judge_log.py 对 BepInEx/LogOutput.log 逐行匹配 pattern（Python 正则，search）。verdict：success = 成功特征行；failure = 失败特征行；info = 只记录不判定。required=true 的 success 行缺失 = 判失败。status：verified = #19 实测确认过；unverified = 来自真实日志抽样或插件 DLL 字符串，尚未实测。capture = 用来和 --name（content[].name）比对的命名分组。",
   "version": 1,
-  "updated": "2026-12-08",
+  "updated": "2026-12-10",
   "global": {
     "patterns": [
       {
@@ -157,7 +157,7 @@
       ]
     },
     "more-actions": {
-      "name": "纯配置动作包（SFM More Actions，GUID local.sfm.moreactions）",
+      "name": "动作包（SFM More Actions，GUID local.sfm.moreactions）",
       "patterns": [
         {
           "id": "host-loaded",
@@ -170,19 +170,59 @@
         },
         {
           "id": "ready",
-          "pattern": "MORE_ACTIONS_READY version=(?P<version>\\S+) packs=(?P<packs>\\d+)",
+          "pattern": "(?:^|^\\[[^\\]]+\\]\\s*)MORE_ACTIONS_READY version=(?P<version>\\S+) packs=(?P<packs>\\d+)",
           "verdict": "info",
-          "status": "unverified",
-          "source": "DLL 字符串（docs/research/map-loader-packages.md）",
-          "note": "动作包加载完成行；packs 数应 ≥ 已装动作包数"
+          "status": "verified",
+          "source": "反编译 SFM.MoreActions.dll（Plugin.Load）+ 实测日志比对（docs/research/moreactions-discovery-logic.md Q6）",
+          "note": "MoreActions 加载完成；packs= 成功注册的含 bundle/clipAsset 动作包数（packs=0 表示扫描根内无此类包）"
+        },
+        {
+          "id": "bundles-discovered",
+          "pattern": "(?:^|^\\[[^\\]]+\\]\\s*)ACTION_BUNDLES_DISCOVERED bundles=(?P<bundles>\\d+)",
+          "verdict": "info",
+          "status": "verified",
+          "source": "反编译 SFM.MoreActions.dll（ActionBundleImport.Tick）+ 实测日志比对（docs/research/moreactions-discovery-logic.md Q6）",
+          "note": "Actions/ 树内未被引用的 UnityFS bundle 发现完成（异步，可能晚于 Chainloader complete）"
         },
         {
           "id": "bundles-ready",
-          "pattern": "ACTION_BUNDLES_READY actions=(?P<n>\\d+)",
+          "pattern": "(?:^|^\\[[^\\]]+\\]\\s*)ACTION_BUNDLES_READY actions=(?P<actions>\\d+) ring=(?P<ring>\\d+) replacements=(?P<replacements>\\d+)(?:\\s+playback=(?P<playback>\\S+))?",
           "verdict": "info",
+          "status": "verified",
+          "source": "反编译 SFM.MoreActions.dll（ActionDriver.cs:173）+ 实测日志比对（docs/research/moreactions-discovery-logic.md Q6）",
+          "note": "bundle 队列处理完成（actions= 注册 clip 数、ring= 进动作环数、replacements= 替换类数）"
+        },
+        {
+          "id": "bundle-clip-ready",
+          "pattern": "(?:^|^\\[[^\\]]+\\]\\s*)ACTION_BUNDLE_CLIP_READY id=(?P<id>\\S+) clip=(?P<clip>.+?)(?=\\s+seconds=|\\s*$)",
+          "verdict": "success",
           "status": "unverified",
-          "source": "DLL 字符串",
-          "note": "bundle 动作加载完成行"
+          "source": "反编译 SFM.MoreActions.dll（docs/research/moreactions-discovery-logic.md Q1/Q6，尚无含包实测日志样本）",
+          "note": "bundle 内单个动画 clip 注册就绪（包被发现的正面证据）"
+        },
+        {
+          "id": "pack-rejected",
+          "pattern": "(?:^|^\\[[^\\]]+\\]\\s*)ACTION_PACK_REJECTED file=(?P<file>.+?)\\s+reason=(?P<reason>.+)",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "反编译 SFM.MoreActions.dll（ActionPackLoader.Load，docs/research/moreactions-discovery-logic.md Q1/Q6）",
+          "note": "动作包被 MoreActions 拒绝（重复 Id、路径逃逸或字段校验失败）"
+        },
+        {
+          "id": "bundle-import-failed",
+          "pattern": "(?:^|^\\[[^\\]]+\\]\\s*)ACTION_BUNDLE_IMPORT_FAILED file=(?P<file>.+?)\\s+asset=(?P<asset>\\S+)(?:\\s+(?P<detail>.+))?",
+          "verdict": "failure",
+          "status": "unverified",
+          "source": "反编译 SFM.MoreActions.dll（ActionBundleImport，docs/research/moreactions-discovery-logic.md Q1/Q6）",
+          "note": "动作 bundle 导入失败"
+        },
+        {
+          "id": "bicycle-ready",
+          "pattern": "(?:^|^\\[[^\\]]+\\]\\s*)BICYCLE_READY(?:\\s+(?P<detail>.+))?",
+          "verdict": "info",
+          "status": "verified",
+          "source": "反编译 SFM.Bicycle.dll（Plugin.cs:57）+ 实测日志比对（docs/research/moreactions-discovery-logic.md Q3/Q6）",
+          "note": "Bicycle 插件就绪（自带插件自读 action.json 的包看自身就绪行，MoreActions packs=0 属正常）"
         },
         {
           "id": "host-error",

@@ -1,7 +1,7 @@
 {
   "$doc": "mod-json-v1 §6 / §4 / 红线 的用例集。每个用例一个目录（mod.json + 内容文件）。kind=valid 期望 ok=true（warnings 列出必须出现的警告码，允许另有其它警告）；warnings / needsInGame 列出必须出现的码（允许另有其它项）；可选 notWarnings / notNeedsInGame 列出不许出现的码（「不发」方向）；kind=invalid 期望 ok=false 且 errors 恰为列出的码（不多不少）。用 .agents/skills/sfm2-mod-kit/scripts/test_cases.py 跑。",
   "version": 1,
-  "updated": "2026-12-08",
+  "updated": "2026-12-10",
   "cases": [
     {
       "id": "mission-v1-min",
@@ -157,17 +157,48 @@
       }
     },
     {
-      "id": "more-actions-config",
+      "id": "more-actions-bundle",
       "kind": "valid",
-      "dir": "valid/more-actions-config",
-      "purpose": "§4 more-actions：plugins/ 下的目录 + action.json，不单独链接",
-      "covers": "合法边界：more-actions 纯配置（path 在 plugins/…/Actions/ 下）",
+      "dir": "valid/more-actions-bundle",
+      "purpose": "§4 / L25 more-actions 独立动作包（plugins=[]）：action.json 含有效 bundle + clipAsset，配合法 UnityFS .bundle 与 README",
+      "covers": "合法边界：more-actions 独立动作包（含 bundle + clipAsset）",
+      "expect": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "W_REDLINE_ASSETS_PROVENANCE"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ],
+        "notWarnings": [
+          "W_REDLINE_NO_README",
+          "W_BUNDLE_HEADER_MISMATCH",
+          "W_DEP_HOST_NOT_DECLARED"
+        ]
+      }
+    },
+    {
+      "id": "more-actions-with-plugin",
+      "kind": "valid",
+      "dir": "valid/more-actions-with-plugin",
+      "purpose": "L25 Bicycle 型动作包：plugins[] 含真实编译 DLL（hello.dll），同时含仅 stats 的 more-actions action.json（由自带插件自读，跳过 E_MORE_ACTIONS_INERT）",
+      "covers": "合法边界：more-actions Bicycle 型（带 plugins[] 的包跳过 action.json 内部检查）",
       "expect": {
         "ok": true,
         "errors": [],
         "needsInGame": [
           "N_CONTENT_HOST",
-          "N_CONTENT_PLAYTEST"
+          "N_CONTENT_PLAYTEST",
+          "N_PLUGIN_DEPS_UNREAD"
+        ],
+        "notWarnings": [
+          "W_CONTENT_MANUAL_INSTALL",
+          "W_PLUGIN_DLL_DEP_UNDECLARED",
+          "W_PLUGIN_UNDECLARED_DLL",
+          "W_PLUGIN_DIR_MULTIPLE_DLL",
+          "W_DEP_HOST_NOT_DECLARED"
         ]
       }
     },
@@ -1440,6 +1471,40 @@
         "warnings": [
           "W_REDLINE_ASSETS_PROVENANCE",
           "W_REDLINE_NO_README"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
+      }
+    },
+    {
+      "id": "more-actions-inert",
+      "kind": "invalid",
+      "dir": "invalid/more-actions-inert",
+      "purpose": "L25 独立动作包（plugins=[]）的 action.json 只有 stats、无 bundle/clipAsset，会被 MoreActions 宿主静默跳过（原 valid/more-actions-config 订正）",
+      "covers": "L25 more-actions 独立包无 bundle/clipAsset 报错 E_MORE_ACTIONS_INERT",
+      "expect": {
+        "ok": false,
+        "errors": [
+          "E_MORE_ACTIONS_INERT"
+        ],
+        "needsInGame": [
+          "N_CONTENT_HOST",
+          "N_CONTENT_PLAYTEST"
+        ]
+      }
+    },
+    {
+      "id": "more-actions-inert-empty",
+      "kind": "invalid",
+      "dir": "invalid/more-actions-inert-empty",
+      "purpose": "L25 独立动作包（plugins=[]）的 action.json 虽有键但值为 null / 纯空白（bundle: null, clipAsset: \"   \"）→ 同样惰性报错",
+      "covers": "L25 边界：bundle/clipAsset 值为 null 或纯空白时仍报 E_MORE_ACTIONS_INERT",
+      "expect": {
+        "ok": false,
+        "errors": [
+          "E_MORE_ACTIONS_INERT"
         ],
         "needsInGame": [
           "N_CONTENT_HOST",

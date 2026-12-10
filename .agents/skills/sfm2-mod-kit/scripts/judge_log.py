@@ -62,6 +62,7 @@ def judge(lines: list[str], table: dict, formats: list[str], name: str | None) -
         matches = []
         problems = []
         unverified = []
+        captures_by_id: dict[str, list[dict[str, str]]] = {}
         for pat in spec["patterns"]:
             try:
                 rx = re.compile(pat["pattern"])
@@ -73,17 +74,26 @@ def judge(lines: list[str], table: dict, formats: list[str], name: str | None) -
                 m = rx.search(ln)
                 if not m:
                     continue
+                gd = m.groupdict()
                 if name and pat.get("capture"):
-                    cap = m.groupdict().get(pat["capture"])
+                    cap = gd.get(pat["capture"])
                     if cap is None or cap.lower() != name.lower():
                         continue
-                hit_lines.append((i, ln.strip()))
+                hit_lines.append((i, ln.strip(), gd))
             if hit_lines:
-                for i, ln in hit_lines[:20]:
+                captures_by_id[pat["id"]] = [gd for _, _, gd in hit_lines]
+                for i, ln, _ in hit_lines[:20]:
                     matches.append({"id": pat["id"], "verdict": pat["verdict"], "verified": pat.get("status") == "verified",
                                     "line": i, "text": ln})
                 if pat["verdict"] == "failure":
-                    problems.append(f"命中失败特征行 {pat['id']}：{pat.get('note', '')}")
+                    for _, _, gd in hit_lines[:5]:
+                        if pat["id"] == "pack-rejected":
+                            problems.append(f"命中失败特征行 {pat['id']}：file={gd.get('file', '')} reason={gd.get('reason', '')}")
+                        elif pat["id"] == "bundle-import-failed":
+                            problems.append(f"命中失败特征行 {pat['id']}：file={gd.get('file', '')} asset={gd.get('asset', '')} {gd.get('detail', '')}".strip())
+                        else:
+                            problems.append(f"命中失败特征行 {pat['id']}：{pat.get('note', '')}")
+                            break
                     if pat.get("status") != "verified":
                         unverified.append(pat["id"])
             elif pat["verdict"] == "success" and pat.get("required"):
@@ -92,7 +102,33 @@ def judge(lines: list[str], table: dict, formats: list[str], name: str | None) -
                     problems.append(f"日志里有 {pat['id']} 的行，但没有名字为 {name!r} 的（其它包的行不算）；确认本包文件已部署到落点并被扫描到")
                 else:
                     problems.append(f"缺少应有的成功特征行 {pat['id']}：{pat.get('note', '')}")
-        if not matches and not any(p.startswith("缺少") for p in problems):
+        if code == "more-actions":
+            has_failure = any(m["verdict"] == "failure" for m in matches)
+            packs_vals = [int(g["packs"]) for g in captures_by_id.get("ready", []) if g.get("packs") is not None]
+            has_clip_ready = bool(captures_by_id.get("bundle-clip-ready"))
+            has_bicycle = bool(captures_by_id.get("bicycle-ready"))
+            has_ma_signal = any(k in captures_by_id for k in ("ready", "bundles-discovered", "bundles-ready", "bundle-clip-ready"))
+            if has_ma_signal:
+                problems = [p for p in problems if not p.startswith("缺少应有的成功特征行 host-loaded")]
+            if not matches:
+                status = "no-evidence"
+                need("N_LOG_NO_EVIDENCE", f"日志里没有 {code}（{spec['name']}）的任何特征行：用 --format 指定要判读的格式，或该宿主插件未安装 / 未加载")
+            elif has_failure or problems:
+                status = "fail"
+            elif any(p > 0 for p in packs_vals) or has_clip_ready:
+                status = "pass"
+            else:
+                status = "undetermined"
+                if 0 in packs_vals:
+                    msg = "more-actions：MORE_ACTIONS_READY packs=0 且无失败行（也无 ACTION_BUNDLE_CLIP_READY）；请检查动作包是否放在 MoreActions 插件目录下的 Actions/ 子目录（含有效的 bundle / clipAsset）"
+                    if has_bicycle:
+                        msg += "（日志中检测到 BICYCLE_READY：若是自带插件 DLL 的 Bicycle 型动作包，packs=0 属正常，请核对包自身插件的就绪行）"
+                elif has_bicycle and not has_ma_signal:
+                    msg = "more-actions：仅检测到 BICYCLE_READY，未见到 MoreActions 发现/就绪行；若是 Bicycle 型自带插件包请结合游戏内效果确认，若是独立动作包请检查是否放在 MoreActions/Actions/"
+                else:
+                    msg = "more-actions：未见 packs>0 或 ACTION_BUNDLE_CLIP_READY；请检查动作包是否放在 MoreActions 插件目录下的 Actions/ 子目录"
+                need("N_LOG_NO_EVIDENCE", msg)
+        elif not matches and not any(p.startswith("缺少") for p in problems):
             status = "no-evidence"
             need("N_LOG_NO_EVIDENCE", f"日志里没有 {code}（{spec['name']}）的任何特征行：用 --format 指定要判读的格式，或该宿主插件未安装 / 未加载")
         elif problems:
@@ -102,12 +138,13 @@ def judge(lines: list[str], table: dict, formats: list[str], name: str | None) -
         if unverified or any(not m["verified"] for m in matches if m["verdict"] != "info"):
             need("N_LOG_LINES_UNVERIFIED", f"{code}：判读用到的特征行 status=unverified（来自抽样或 DLL 字符串，未在 #19 实测），结论需用户口头确认")
         results.append({"format": code, "name": spec["name"], "status": status, "matches": matches, "problems": problems, "unverified": sorted(set(unverified))})
-    judged = [r for r in results if r["status"] != "no-evidence"]
-    failed = [r for r in judged if r["status"] == "fail"]
-    if not judged:
-        verdict = "undetermined"
-    elif failed:
+    judged = [r for r in results if r["status"] not in ("no-evidence", "undetermined")]
+    failed = [r for r in results if r["status"] == "fail"]
+    undetermined = [r for r in results if r["status"] == "undetermined"]
+    if failed:
         verdict = "fail"
+    elif undetermined or not judged:
+        verdict = "undetermined"
     else:
         verdict = "pass"
     if complete and verdict == "pass":

@@ -1,6 +1,6 @@
 ---
 name: sfm2-mod-kit
-description: "为《Secret Flasher Manaka 2》生成和校验 mod 包：把自然语言任务描述变成含 mod.json、任务 v1 JSON、README 的包目录，离线校验到 0 错误，打印手动部署命令，判读 BepInEx LogOutput.log。当用户要做自定义任务（Custom Missions 任务文件）、翻译包、贴图包、纯配置动作包，或要检查、部署、验证一个 SFM2 mod 包目录时使用。"
+description: "为《Secret Flasher Manaka 2》生成和校验 mod 包：把自然语言任务描述变成含 mod.json、任务 v1 JSON、README 的包目录，离线校验到 0 错误，打印手动部署命令，判读 BepInEx LogOutput.log。当用户要做自定义任务（Custom Missions 任务文件）、翻译包、贴图包，或要检查、部署、验证一个 SFM2 mod 包目录（含 more-actions 动作包）时使用。"
 ---
 
 # SFM2 Mod Kit —— 生成合规的 mod 包
@@ -100,7 +100,7 @@ description: "为《Secret Flasher Manaka 2》生成和校验 mod 包：把自�
 | 任务 v2、`.code` 脚本、任务设置项、复杂分支 | `custom-missions-v2`（mission） | `SFM_custom_mission_v2` | `references/custom-missions-v2.md`（占位） | 只能生成 mod.json 条目 + 目录骨架 + 骨架文件；字段不校验 |
 | 翻译、汉化、文本表 | （无内容格式，走 `plugins`） | 看目标插件 | `references/translation-pack.md`（占位） | 只能写 mod.json 条目；文本表格式要用户给样例；产物只限本地 |
 | 替换贴图、ModImages | `texture-replacer`（texture） | `com.kumarin.Texture_Replacer` | `references/texture-replacer.md`（占位） | 目录骨架 + PNG 文件名提示；文件名规则不校验 |
-| 动作参数、action.json、"改体力消耗" | `more-actions`（animation） | `local.sfm.moreactions` | `references/more-actions-config.md`（占位） | 生成 `plugins/<x>/Actions/<名>/action.json`，只校验路径与 JSON 可解析 |
+| 动作包、action.json、"改体力消耗" | `more-actions`（animation） | `local.sfm.moreactions` | `references/more-actions-config.md`（已订正） | 不做（纯配置动作包不成立，无 bundle/clipAsset 会被静默跳过；需 Unity bundle + clipAsset，属第三档；已有包可做离线校验与日志判读） |
 | 地图、关卡、stageType / sceneName | `sfmpoc-map`、`customstage`（map） | `com.sfm.poc`、`local.sfm.customstage` | `references/other-formats.md`（占位） | 只能写 mod.json 条目 + bundle 头检查；不能做新地图 |
 | 服装、cosplay、GLB | `cosplay-part`、`cosplay-material`（costume） | `com.TetoraFetora.SFMCosplayLoaderMod` | `references/other-formats.md`（占位） | 只能写 mod.json 条目；不做网格 |
 | 动画替换、animbundle | `anim-replacer`（animation） | 未知（见卡） | `references/other-formats.md`（占位） | 只能写 mod.json 条目；宿主 GUID 未知会出警告 |
@@ -134,7 +134,7 @@ description: "为《Secret Flasher Manaka 2》生成和校验 mod 包：把自�
 references/custom-missions-v1.md   任务 v1 完整事实卡（字段表、表达式、需求对照表、校验点、已知坑；卡末维护者出处）
 references/custom-missions-v2.md   任务 v2 占位卡
 references/translation-pack.md     翻译包占位卡      references/texture-replacer.md  贴图包占位卡
-references/more-actions-config.md  纯配置动作包占位卡  references/other-formats.md     地图 / 关卡 / 服装 / 动画替换占位卡
+references/more-actions-config.md  动作包（more-actions）事实卡（已订正：第三档不做）  references/other-formats.md  地图 / 关卡 / 服装 / 动画替换占位卡
 references/deploy-commands.md      部署命令规则
 references/error-codes.md          校验器错误码 / 警告码 / 退出码与修法
 references/log-lines.json          日志关键行表（格式代码 → 成功 / 失败特征行；多数标 unverified）

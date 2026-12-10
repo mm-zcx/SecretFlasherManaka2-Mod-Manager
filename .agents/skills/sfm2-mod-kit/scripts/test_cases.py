@@ -42,6 +42,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from packutil import Finding, SKILL_VERSION, skill_dir  # noqa: E402
 from validate_mod import load_schema, validate_pack  # noqa: E402
+from judge_log import judge as judge_log_lines  # noqa: E402
 
 
 def default_cases_dir() -> Path:
@@ -400,6 +401,80 @@ def check_error_codes_doc(doc: Path | None = None) -> dict[str, Any]:
             "launcherOnly": sorted(launcher_only)}
 
 
+def run_judge_log_tests(no_cli: bool = False) -> list[dict[str, Any]]:
+    """离线合成日志自测：覆盖 MoreActions Q6 关键行与 pass / fail / undetermined 判读。"""
+    table = json.loads(Path(skill_dir(), "references", "log-lines.json").read_text("utf-8"))
+    scenarios = [
+        ("log-more-actions-pass-packs", [
+            "[Info   :   BepInEx] Loading [SFM More Actions 1.7.1]",
+            "[Info   :SFM More Actions] MORE_ACTIONS_READY version=1.7.1 packs=1",
+            "[Info   :SFM More Actions] ACTION_BUNDLES_DISCOVERED bundles=0",
+            "[Info   :SFM More Actions] ACTION_BUNDLES_READY actions=1 ring=1 replacements=0 playback=avatar-playable",
+            "[Info   :SFM More Actions] ACTION_BUNDLE_CLIP_READY id=dance1 clip=dance1 seconds=2.5 humanoid=True",
+            "[Message:   BepInEx] Chainloader startup complete",
+        ], "pass", "pass", 0, None),
+        ("log-more-actions-pass-clip-only", [
+            "[Info   :SFM More Actions] ACTION_BUNDLE_CLIP_READY id=dance1 clip=dance1 seconds=1.0 humanoid=True",
+            "[Message:   BepInEx] Chainloader startup complete",
+        ], "pass", "pass", 0, None),
+        ("log-more-actions-fail-rejected", [
+            "[Info   :   BepInEx] Loading [SFM More Actions 1.7.1]",
+            "[Warning:SFM More Actions] ACTION_PACK_REJECTED file=dance1/action.json reason=Duplicate action id",
+            "[Info   :SFM More Actions] MORE_ACTIONS_READY version=1.7.1 packs=0",
+            "[Message:   BepInEx] Chainloader startup complete",
+        ], "fail", "fail", 1, None),
+        ("log-more-actions-fail-import", [
+            "[Info   :   BepInEx] Loading [SFM More Actions 1.7.1]",
+            "[Info   :SFM More Actions] MORE_ACTIONS_READY version=1.7.1 packs=1",
+            "[Warning:SFM More Actions] ACTION_BUNDLE_IMPORT_FAILED file=dance1.bundle asset=dance1 Missing clip",
+            "[Message:   BepInEx] Chainloader startup complete",
+        ], "fail", "fail", 1, None),
+        ("log-more-actions-unknown-packs0", [
+            "[Info   :   BepInEx] Loading [SFM More Actions 1.7.1]",
+            "[Info   :SFM More Actions] MORE_ACTIONS_READY version=1.7.1 packs=0",
+            "[Info   :SFM More Actions] ACTION_BUNDLES_DISCOVERED bundles=0",
+            "[Info   :SFM More Actions] ACTION_BUNDLES_READY actions=0 ring=0 replacements=0 playback=avatar-playable",
+            "[Message:   BepInEx] Chainloader startup complete",
+        ], "undetermined", "undetermined", 2, "Actions/"),
+        ("log-more-actions-bicycle-packs0", [
+            "[Info   :   BepInEx] Loading [SFM More Actions 1.7.1]",
+            "[Info   :SFM More Actions] MORE_ACTIONS_READY version=1.7.1 packs=0",
+            "[Info   :SFM Bicycle] BICYCLE_READY version=1.1.0",
+            "[Message:   BepInEx] Chainloader startup complete",
+        ], "undetermined", "undetermined", 2, "BICYCLE_READY"),
+    ]
+    rows: list[dict[str, Any]] = []
+    for sid, lines, want_verdict, want_status, want_exit, need_substr in scenarios:
+        res = judge_log_lines(lines, table, ["more-actions"], None)
+        probs: list[str] = []
+        if res["verdict"] != want_verdict:
+            probs.append(f"verdict 应为 {want_verdict}，实际 {res['verdict']}")
+        fmt_row = res["formats"][0]
+        if fmt_row["status"] != want_status:
+            probs.append(f"status 应为 {want_status}，实际 {fmt_row['status']}")
+        if need_substr and not any(need_substr in n["message"] for n in res["needsInGame"]):
+            probs.append(f"needsInGame 应包含 {need_substr!r}")
+        if sid == "log-more-actions-bicycle-packs0" and not any(m["id"] == "bicycle-ready" for m in fmt_row["matches"]):
+            probs.append("未匹配 bicycle-ready")
+        if not no_cli and sid in ("log-more-actions-pass-packs", "log-more-actions-fail-rejected", "log-more-actions-unknown-packs0"):
+            with tempfile.TemporaryDirectory(prefix="sfm2-log-") as tmp:
+                lp = Path(tmp) / "LogOutput.log"
+                lp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                proc = subprocess.run(
+                    [sys.executable, str(HERE / "judge_log.py"), str(lp), "--format", "more-actions"],
+                    capture_output=True, text=True, encoding="utf-8", env=tool_env())
+                if proc.returncode != want_exit:
+                    probs.append(f"CLI 退出码应为 {want_exit}，实际 {proc.returncode}")
+                try:
+                    cli_data = json.loads(proc.stdout)
+                    if cli_data.get("verdict") != want_verdict:
+                        probs.append(f"CLI verdict 应为 {want_verdict}，实际 {cli_data.get('verdict')}")
+                except ValueError as exc:
+                    probs.append(f"CLI stdout 不是 JSON：{exc}")
+        rows.append({"id": sid, "verdict": res["verdict"], "status": fmt_row["status"], "problems": probs})
+    return rows
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -459,6 +534,10 @@ def main() -> int:
     if not codes_doc["ok"]:
         failures += 1
 
+    # judge_log 离线合成日志自测（MoreActions Q6）
+    log_rows = run_judge_log_tests(no_cli=args.no_cli)
+    failures += sum(1 for r in log_rows if r["problems"])
+
     cli_rows: list[dict[str, Any]] = []
     cli_skipped: list[str] = []
     if not args.no_cli:
@@ -489,6 +568,7 @@ def main() -> int:
         "pinnedCases": len(pinned),
         "schemaSync": schema_sync,
         "errorCodesDoc": codes_doc,
+        "judgeLog": log_rows,
         "cli": cli_rows,
         "cliSkipped": cli_skipped,
         "cases": rows,
@@ -509,6 +589,9 @@ def main() -> int:
         print(("PASS " if codes_doc["ok"] else "FAIL ")
               + "codes    校验器会发的码都登记在 references/error-codes.md，发出方没写「启动器」的码它都得会发"
               + (tally if codes_doc["ok"] else "   " + "; ".join(codes_doc["problems"])))
+        for r in log_rows:
+            print(("PASS " if not r["problems"] else "FAIL ") + f"log     {r['id']:36} verdict={r['verdict']}"
+                  + (("   " + "; ".join(r["problems"])) if r["problems"] else ""))
         print(f"pins     {len(pinned)} 条用例带「不发」断言（expect.notWarnings / expect.notNeedsInGame）")
         print(f"\n{summary['total']} cases（valid {summary['valid']} / invalid {summary['invalid']}），失败 {failures}")
     return 0 if failures == 0 else 1

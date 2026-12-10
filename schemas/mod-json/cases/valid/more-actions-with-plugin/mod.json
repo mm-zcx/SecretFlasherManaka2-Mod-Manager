@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.case",
+  "version": "0.1.0",
+  "name": {
+    "zh-CN": "用例包",
+    "en": "Case Pack"
+  },
+  "description": {
+    "en": "validator test case"
+  },
+  "authors": [
+    "cases"
+  ],
+  "license": "MIT",
+  "tags": [
+    "animation"
+  ],
+  "primaryTag": "animation",
+  "explicitContent": false,
+  "languages": [
+    "zh-CN"
+  ],
+  "saveRisk": true,
+  "gameVersions": [
+    "1.1.3"
+  ],
+  "depends": [
+    {
+      "guid": "local.sfm.moreactions"
+    }
+  ],
+  "conflicts": [],
+  "plugins": [
+    {
+      "path": "plugins/MyBicycle/hello.dll",
+      "guid": "com.example.hello",
+      "version": "1.0.0"
+    }
+  ],
+  "content": [
+    {
+      "type": "animation",
+      "format": "more-actions",
+      "path": "plugins/MyBicycle/Actions/ride1",
+      "name": "ride1"
+    }
+  ]
+}

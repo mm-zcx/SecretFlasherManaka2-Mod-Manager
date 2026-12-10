@@ -22,7 +22,7 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 ## 规则
 
 1. **先加用例，再改实现**：校验器要新增或修改一条规则，先在这里加一个能暴露它的用例（invalid 写预期错误码，valid 写预期警告 / needsInGame 码），再改 `validate_mod.py`，然后跑 `test_cases.py` 到全绿。
-2. 用例只针对**一条**规则（错误码）；`warnings` / `needsInGame` 则把这个用例在当前校验器下**实际出现**的码完整列出来（2026-12-08 按校验器 0.2.0 回填，含顺带触发的警告；之后规则有意变更时同步更新，当前对应校验器 0.2.6、107/107）。断言仍是 must-include：少发任何一个列出的码，`test_cases.py` 就变红；多发不会。规则有意变更时期望要跟着更新，更新前先确认变化是有意的。反过来，校验器**多发**了不该发的码时 must-include 发现不了（#19 阶段 1e 的 `W_PLUGIN_DLL_DEP_UNDECLARED` 误报就是这样漏过的）：修这类 bug 时先把受影响用例里不该有的码从期望里删掉，再用逐码精确比对（实际输出 == 期望）取证修复前后。现在这类「不该发」直接钉在 `expect.notWarnings` 里（见上方字段说明）：1e 那 11 条受影响用例都列了 `W_PLUGIN_DLL_DEP_UNDECLARED`，同一个误报再来一次就会变红。
+2. 用例只针对**一条**规则（错误码）；`warnings` / `needsInGame` 则把这个用例在当前校验器下**实际出现**的码完整列出来（2026-12-08 按校验器 0.2.0 回填，含顺带触发的警告；之后规则有意变更时同步更新，当前对应校验器 0.2.7、110/110）。断言仍是 must-include：少发任何一个列出的码，`test_cases.py` 就变红；多发不会。规则有意变更时期望要跟着更新，更新前先确认变化是有意的。反过来，校验器**多发**了不该发的码时 must-include 发现不了（#19 阶段 1e 的 `W_PLUGIN_DLL_DEP_UNDECLARED` 误报就是这样漏过的）：修这类 bug 时先把受影响用例里不该有的码从期望里删掉，再用逐码精确比对（实际输出 == 期望）取证修复前后。现在这类「不该发」直接钉在 `expect.notWarnings` 里（见上方字段说明）：1e 那 11 条受影响用例都列了 `W_PLUGIN_DLL_DEP_UNDECLARED`，同一个误报再来一次就会变红。
 3. 错误码的命名规律与含义见 `.agents/skills/sfm2-mod-kit/references/error-codes.md`。
 4. 期望值由实测结果**核对后**写入，不是为了变绿而放宽：若某个用例的实际结果与规范条款不符，先改用例或提疑问，不改期望去迁就实现。
 
@@ -37,7 +37,8 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 | `valid/ok-plugin-toml` | valid | ok=true | 合法边界：plugins/ 目录含 .toml 随行文件 | §4 plugins/ 目录允许 .toml 随行文件（发现并修正：白名单里的 toml 缺点号） → 需进游戏：N_PLUGIN_DEPS_UNREAD；不发：W_PLUGIN_DLL_DEP_UNDECLARED、W_PLUGIN_DIR_MULTIPLE_DLL、W_PLUGIN_UNDECLARED_DLL、W_PACK_UNREFERENCED_FILE、W_FILETYPE_SYSTEM_JUNK |
 | `valid/ok-plugin-pdb` | valid | ok=true | 合法边界：plugins/ 目录含 .pdb 随行文件 | §4 plugins/ 目录允许 .pdb 随行文件（L14：.NET 调试符号，不可执行） → 需进游戏：N_PLUGIN_DEPS_UNREAD；不发：W_PLUGIN_DLL_DEP_UNDECLARED、W_PLUGIN_DIR_MULTIPLE_DLL、W_PLUGIN_UNDECLARED_DLL、W_PACK_UNREFERENCED_FILE、W_FILETYPE_SYSTEM_JUNK |
 | `valid/name-64-chars` | valid | ok=true | 合法边界：name 恰好 64 字符 | §3 name 每种语言 1–64 字符（上边界） → W_DEP_HOST_NOT_DECLARED；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST；不发：W_NAME_LANG_MISSING、W_LANG_CASE |
-| `valid/more-actions-config` | valid | ok=true | 合法边界：more-actions 纯配置（path 在 plugins/…/Actions/ 下） | §4 more-actions：plugins/ 下的目录 + action.json，不单独链接 → 需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
+| `valid/more-actions-bundle` | valid | ok=true | 合法边界：more-actions 独立动作包（含 bundle + clipAsset） | §4 / L25 more-actions 独立动作包（plugins=[]）：action.json 含有效 bundle + clipAsset，配合法 UnityFS .bundle 与 README → W_REDLINE_ASSETS_PROVENANCE；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST；不发：W_REDLINE_NO_README、W_BUNDLE_HEADER_MISMATCH、W_DEP_HOST_NOT_DECLARED |
+| `valid/more-actions-with-plugin` | valid | ok=true | 合法边界：more-actions Bicycle 型（带 plugins[] 的包跳过 action.json 内部检查） | L25 Bicycle 型动作包：plugins[] 含真实编译 DLL（hello.dll），同时含仅 stats 的 more-actions action.json（由自带插件自读，跳过 E_MORE_ACTIONS_INERT） → 需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST、N_PLUGIN_DEPS_UNREAD；不发：W_CONTENT_MANUAL_INSTALL、W_PLUGIN_DLL_DEP_UNDECLARED、W_PLUGIN_UNDECLARED_DLL、W_PLUGIN_DIR_MULTIPLE_DLL、W_DEP_HOST_NOT_DECLARED |
 | `valid/texture-pack` | valid | ok=true | 合法边界：texture-replacer 目录 | §4 texture-replacer：目录 + 子目录 + texture_00_<crc32>_.png → W_REDLINE_ASSETS_PROVENANCE；需进游戏：N_CONTENT_HOST、N_CONTENT_NOT_CHECKED、N_CONTENT_PLAYTEST |
 | `valid/anim-replacer-unknown-host` | valid | ok=true | 合法边界：anim-replacer（宿主 GUID 待补，出警告） | §4 anim-replacer：宿主 GUID 规范待补 → 只能给警告 → W_CONTENT_HOST_GUID_UNKNOWN；需进游戏：N_CONTENT_HOST、N_CONTENT_NOT_CHECKED、N_CONTENT_PLAYTEST |
 | `valid/sfmpoc-map` | valid | ok=true | 合法边界：sfmpoc-map（map.json id == name） | §4 sfmpoc-map：map.json id == 目录名 == content.name，bundle 头正确 → W_REDLINE_ASSETS_PROVENANCE；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
@@ -105,6 +106,8 @@ python .agents/skills/sfm2-mod-kit/scripts/test_cases.py --json     # 机器可�
 | `invalid/name-too-long` | invalid | ok=false | §3 name 单项超过 64 字符 | §3 name 每种语言不超过 64 字符（规范文字；schema 允许 500，见疑问） → E_MANIFEST_NAME_LENGTH；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/map-name-mismatch` | invalid | ok=false | §4 sfmpoc-map 的 map.json id 必须等于 content[].name | §4 sfmpoc-map：map.json 的 id 必须等于 content.name → E_CONTENT_NAME_MISMATCH；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/map-file-missing` | invalid | ok=false | §4 sfmpoc-map 缺 map.json | §4 sfmpoc-map：缺 map.json → E_CONTENT_FILE_MISSING；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
+| `invalid/more-actions-inert` | invalid | ok=false | L25 more-actions 独立包无 bundle/clipAsset 报错 E_MORE_ACTIONS_INERT | L25 独立动作包（plugins=[]）的 action.json 只有 stats、无 bundle/clipAsset，会被 MoreActions 宿主静默跳过（原 valid/more-actions-config 订正） → E_MORE_ACTIONS_INERT；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
+| `invalid/more-actions-inert-empty` | invalid | ok=false | L25 边界：bundle/clipAsset 值为 null 或纯空白时仍报 E_MORE_ACTIONS_INERT | L25 独立动作包（plugins=[]）的 action.json 虽有键但值为 null / 纯空白（bundle: null, clipAsset: "   "）→ 同样惰性报错 → E_MORE_ACTIONS_INERT；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/content-conflict-key` | invalid | ok=false | §4 同包内冲突键重复（同落点） | §4 冲突键：两条 content 落到同一个落点 → E_CONTENT_CONFLICT_KEY；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/content-name-bad-chars` | invalid | ok=false | §3 content[].name 含非法字符 | §6.2 content.name 只允许 [A-Za-z0-9 ._()-] → E_SCHEMA_PATTERN；需进游戏：N_CONTENT_HOST、N_CONTENT_PLAYTEST |
 | `invalid/manifest-not-object` | invalid | ok=false | §6.1/§6.2 根不是对象 | §6.2 mod.json 顶层不是对象 → E_MANIFEST_ROOT |

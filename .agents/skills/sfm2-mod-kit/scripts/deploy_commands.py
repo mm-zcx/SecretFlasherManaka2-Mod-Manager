@@ -8,8 +8,9 @@ r"""deploy_commands.py —— 按 mod-json-v1 §5 打印部署 / 卸载命令（
 两者都没有时退出码 2 —— 这时去问用户，不要猜。
 
 规则（mod-json-v1 §5）：
-- 游戏副本里只放链接：plugins/ → <游戏目录>\BepInEx\plugins\<id>（目录 junction）；
-  每条 content → 对应落点（目录 = junction，单文件 = 文件符号链接，需要管理员或开发者模式）；more-actions 不单独链接（随 plugins/ 的 junction 生效）。
+- 游戏副本里只放链接：plugins[] 非空时 plugins/ → <游戏目录>\BepInEx\plugins\<id>（目录 junction）；
+  每条 content → 对应落点（目录 = junction，单文件 = 文件符号链接，需要管理员或开发者模式）；
+  more-actions 分两种：自带 plugins[] 的随 plugins/ 的 junction 生效，plugins[] 为空的独立动作包 v1 不自动建链接（提示手动放到 MoreActions/Actions/<name>/）。
 - 落点的上级目录不存在就先建（如 SfmPoC\Maps\）。
 - 落点已经有东西且不是本脚本之前建的链接 → 勒住不覆盖（脚本只做检查，不删除任何东西）。
 - 卸载 = 只删链接：junction 用 rmdir，文件符号链接用 del；永远不用 rmdir /s。
@@ -53,14 +54,20 @@ def build(pack_dir: str, game_dir: str, uninstall: bool) -> tuple[list[str], lis
             kind = "mklink /J" if is_dir else "mklink"
             lines.append(f"if exist {q(target)} (echo [跳过] 落点已存在，不是本脚本建的，不覆盖：{target}) else ({kind} {q(target)} {q(source)} && echo 已建链接 {target})")
 
+    has_plugins = bool(manifest.get("plugins"))
     plugins_dir = os.path.join(pack_abs, "plugins")
-    if os.path.isdir(plugins_dir):
+    if has_plugins and os.path.isdir(plugins_dir):
         link(os.path.join(game_abs, "BepInEx", "plugins", pack_id), plugins_dir, True)
     for entry in manifest.get("content", []):
         fmt, name, path = entry["format"], entry["name"], entry["path"]
         targets = deploy_targets(fmt, name, path, pack_abs)
         if fmt == "more-actions":
-            notes.append(f"content {name}（more-actions）不单独建链接，随 plugins/ 的 junction 生效")
+            if has_plugins:
+                notes.append(f"content {name}（more-actions）随自带 plugins/ 的 junction 一起部署，由包内插件自行读取")
+            elif uninstall:
+                notes.append(f"content {name}（more-actions 独立动作包）v1 不自动建链接：如曾手动放置，请自行从 MoreActions 插件目录下的 Actions/{name}/ 移除")
+            else:
+                notes.append(f"content {name}（more-actions 独立动作包）v1 不自动建链接：请手动把 {path} 复制或联接到 MoreActions 插件目录下的 Actions/{name}/")
             continue
         src_abs = os.path.join(pack_abs, *path.split("/"))
         is_dir = os.path.isdir(src_abs)

@@ -1,0 +1,7 @@
+{
+  "bundle": "dance1.bundle",
+  "clipAsset": "Assets/Actions/dance1.anim",
+  "stats": {
+    "staminaPerSecond": 0.05
+  }
+}

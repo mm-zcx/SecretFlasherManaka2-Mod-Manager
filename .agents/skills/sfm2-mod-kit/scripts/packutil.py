@@ -12,7 +12,7 @@ import json
 import os
 from typing import Any
 
-SKILL_VERSION = "0.2.6"
+SKILL_VERSION = "0.2.7"
 MAX_MANIFEST_BYTES = 64 * 1024  # mod-json-v1 §6：mod.json 超过 64KB 为错误
 NAME_MAX_CHARS = 64             # mod-json-v1 §3：name 每个语言 1–64 字符
 KNOWN_GAME_VERSION = "1.1.3"    # 本规范适用的游戏版本（仅用于提示，不是硬规则）
@@ -75,7 +75,7 @@ FORMATS: dict[str, dict[str, Any]] = {
         "type": "animation", "hostGuid": "local.sfm.moreactions", "hostName": "SFM More Actions",
         "pathKind": "dir", "link": "none",
         "exts": [".json", ".bundle", ".wav", ".ogg", ".mp3", ".png"],
-        "drop": "<游戏目录>/BepInEx/plugins/<插件目录>/Actions/<name>/（随 plugins/ 目录联接，不单独建链接）",
+        "drop": "<游戏目录>/BepInEx/plugins/<MoreActions 插件目录>/Actions/<name>/（独立动作包需手动安装；带 plugins[] 时随 plugins/ 联接）",
         "factCard": "references/more-actions-config.md", "contentCheck": "name-only",
     },
     "anim-replacer": {

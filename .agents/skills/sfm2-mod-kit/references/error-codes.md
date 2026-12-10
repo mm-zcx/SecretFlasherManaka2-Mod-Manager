@@ -2,7 +2,7 @@
 
 命名规律：`<级别>_<区域>_<具体问题>`。
 - 级别：`E_` 错误（阻断：不修到 0 错误不算生成完成）、`W_` 警告（需人看一眼，不阻断）、`N_` 备注（离线查不了，要进游戏验证或由用户确认；skill 输出 JSON 里的字段仍叫 needsInGame，启动器的输出标签是「[信息]」）。
-- 区域：`MANIFEST`（mod.json 文件与 §6 条款）、`SCHEMA`（JSON Schema，后接 jsonschema 的验证器名，如 `E_SCHEMA_PATTERN`）、`TAG`、`EMPTY`、`DEP`（依赖）、`PLUGIN`（plugins 条目）、`CONTENT`（content 条目）、`FILETYPE`（文件类型白名单）、`BUNDLE`（bundle 文件头）、`ICON`、`REDLINE`（红线机检）、`MISSION1`（任务 v1 内容）、`TOOL`（校验器自身/环境）、`LOG`（日志判读）。
+- 区域：`MANIFEST`（mod.json 文件与 §6 条款）、`SCHEMA`（JSON Schema，后接 jsonschema 的验证器名，如 `E_SCHEMA_PATTERN`）、`TAG`、`EMPTY`、`DEP`（依赖）、`PLUGIN`（plugins 条目）、`CONTENT`（content 条目，含 `MORE_ACTIONS`）、`FILETYPE`（文件类型白名单）、`BUNDLE`（bundle 文件头）、`ICON`、`REDLINE`（红线机检）、`MISSION1`（任务 v1 内容）、`TOOL`（校验器自身/环境）、`LOG`（日志判读）。
 - 同一问题在不同级别出现时保持同名，只换前缀（如 `W_DEP_EXTERNAL` / `N_DEP_EXTERNAL`）。
 - 退出码：`validate_mod.py` 0 = ok，1 = 有错误，2 = 工具自身失败（见下一条；命令行用法错由 argparse 直接报错，没有码，也是 2）。
 - 规则：E_TOOL_ 前缀 = 工具自损 = 退出码 2。工具自损不是包的问题：不进校验结论（输出里只有这一条工具码），要修的是命令行或运行环境，不是包。
@@ -83,10 +83,12 @@
 | E_CONTENT_CONFLICT_KEY | 错误 | 两边 | 同包两条内容落到同一个位置 / sfmpoc-map stageType 重复 | 改名或去重 |
 | E_CONTENT_ENCODING | 错误 | 两边 | 内容目录里的 JSON（custom-missions-v1 的任务文件除外，那些报 E_MISSION1_ENCODING）不是 UTF-8 或带 BOM | 另存为 UTF-8 无 BOM |
 | E_CONTENT_JSON | 错误 | 两边 | 内容目录里的 JSON（custom-missions-v1 的任务文件除外，那些报 E_MISSION1_JSON）有语法错误、重复键或根不是对象（启动器还查超过 64 KB） | 按 message 里的提示修文件 |
+| E_MORE_ACTIONS_INERT | 错误 | 两边 | 独立动作包（声明了 more-actions 且 plugins[] 为空）的 action.json 根不是对象，或顶层不存在键名（不分大小写）为 bundle 或 clipAsset 且值为非空/非纯空白字符串的键；MoreActions 1.7.1 会静默跳过、装了也不生效。自带 plugins[] 的 Bicycle 型包跳过此检查（#3 定案 L25） | 给 action.json 补齐有效的 bundle / clipAsset 与对应 UnityFS .bundle，或改为自带插件 DLL 的包；纯配置动作包路线不成立 |
 | W_CONTENT_NAME_DIFFERS | 警告 | 两边 | content.name 与文件名/目录名不同（任务 v1 习惯上同名） | 建议改成同名，便于排查 |
 | W_CONTENT_HOST_GUID_UNKNOWN | 警告 | 两边 | anim-replacer 的宿主 GUID 规范尚未给出 | 在 README 写明依赖 AnimReplacer |
 | W_MISSION_V1_V2_BOTH | 警告 | 两边 | 同一个包里同时有 v1 与 v2 任务（两个插件互斥） | 拆成两个包，或只留一种 |
 | W_CONTENT_GATE_UNVERIFIED | 警告 | 启动器 | 该内容格式的闸门没通过（每种格式只报一次）：本版启动器只导入、不部署（部署层的概念，不属于包校验规范） | 按启动器给出的闸门说明先补齐条件（如装好并启用宿主插件），再部署 |
+| W_CONTENT_MANUAL_INSTALL | 警告 | 启动器 | 独立动作包（声明了 more-actions 且 plugins[] 为空）不由启动器自动建链接，需用户手动放到 MoreActions 插件目录下的 Actions/<动作名>/（启动器部署层提醒；#3 定案 L26） | 按提示手动复制到 MoreActions/Actions/<动作名>/，skill 校验器不发此码 |
 | N_CONTENT_HOST | 备注 | skill | 宿主插件是否已装、已启用 | 用户确认 |
 | N_CONTENT_NOT_CHECKED | 备注 | skill | 该格式的内容校验器本原型未实现，只查了结构 | 进游戏验证 |
 | N_CONTENT_PLAYTEST | 备注 | skill | 任务能否加载、能否完成 | 进游戏验证并看日志 |
